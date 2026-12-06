@@ -6,9 +6,10 @@ steps follow the real tool (Altera-agent):
 1. **Import** the catalogue.
 2. **Data checks**: fill rates, barcodes, scope (non-food out, WWF exclusion list).
 3. **Databases**: before any classification, Open Food Facts by barcode for every food product,
-   then NEVO and CIQUAL (the national table) by name where Open Food Facts falls short. What the
-   file leaves empty is added (13 ingredient lists, protein values); declared protein is held
-   against Open Food Facts. The three anomalies are decided here.
+   then NEVO and the country's national food table (CIQUAL for France, BLS for Germany) by name
+   where Open Food Facts falls short. What the file leaves empty is added (13 ingredient lists,
+   protein values); declared protein is held against Open Food Facts. The three anomalies are
+   decided here.
 4. **Classification**: reference database, then the language model; WWF and Protein Tracker read
    separately, then the core sub-group; the methodology checks close the step.
 5. **Expert review**: the run stops for an Altera reviewer. Round 1 (ratio check, best sellers,
