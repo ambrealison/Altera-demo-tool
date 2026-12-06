@@ -1,12 +1,15 @@
 // The catalogue (scripts/build_dataset.py): 30 real products, a fictitious retailer.
 import raw from "./data/catalogue.json";
-import type { Anomaly, AnomalyId, Decisions, Lang, Product, PtClass, PtSub, RawRow } from "./types";
+import google from "./data/google.json";
+import type { Anomaly, AnomalyId, Decisions, Lang, Product, PtClass, PtSub, RawRow, Review } from "./types";
 
 interface Catalogue {
   columns: (keyof RawRow)[];
   fr: { columns: string[]; segments: Record<string, string>; departments: Record<string, string> };
   products: (Product & { key: string })[];
   anomalies: Anomaly[];
+  review: Review;
+  coverage: Record<string, number>;
 }
 const CAT = raw as unknown as Catalogue;
 
@@ -20,6 +23,13 @@ export const productName = (p: Product, lang: Lang) => (lang === "fr" ? p.fr.pro
 export const ingredients = (p: Product, lang: Lang) => (lang === "fr" ? p.fr.ingredients : p.raw.ingredients);
 export const PRODUCTS = CAT.products;
 export const ANOMALIES = CAT.anomalies;
+export const REVIEW = CAT.review;
+/** The coverage questionnaire: the share of each department's sales the file holds. */
+export const COVERAGE = CAT.coverage;
+export const DEPARTMENTS = Object.keys(COVERAGE);
+export const byKey = (k: string) => PRODUCTS.find((p) => p.key === k)!;
+/** The ingredient list the engine reads: the file's, or the one Open Food Facts added. */
+export const ingredientsUsed = (p: Product, lang: Lang) => (lang === "fr" ? p.fr.ingredients : p.raw.ingredients) || (p.added ? p.added[lang] : "");
 export const N = PRODUCTS.length;
 export const IN_PT = PRODUCTS.filter((p) => p.res.inPt);
 export const IN_WWF = PRODUCTS.filter((p) => p.res.inWwf);
@@ -39,11 +49,19 @@ export function productsFor(d: Decisions): (Product & { key: string })[] {
   });
 }
 
+/** The report opens as Google Slides and the two workbooks as Google Sheets, prepared for each combination of
+ *  decisions (src/data/google.json, built by scripts/build_slides.py and uploaded to Drive); the line-level file
+ *  and the scope statement are downloaded. */
+const slides = (id: string) => `https://docs.google.com/presentation/d/${id}/edit?usp=sharing`;
+const sheets = (id: string) => `https://docs.google.com/spreadsheets/d/${id}/edit?usp=sharing`;
 export const downloads = (d: Decisions) => {
-  const v = `downloads/${variantKey(d)}`;
+  const key = variantKey(d);
+  const v = `downloads/${key}`;
+  const g = (google.variants as Record<string, { report: Record<Lang, string>; workbook: string; adjust: string }>)[key];
   return {
-    report: { en: `${v}/HarbourMarket_Insights_Report_EN.pdf`, fr: `${v}/HarbourMarket_Insights_Report_FR.pdf` },
-    workbook: `${v}/HarbourMarket_Protein_Ratio.xlsx`,
+    report: { en: slides(g.report.en), fr: slides(g.report.fr) },
+    workbook: sheets(g.workbook),
+    adjust: sheets(g.adjust),
     csv: `${v}/HarbourMarket_products.csv`,
     scope: { en: `${v}/HarbourMarket_Scope_Statement_EN.pdf`, fr: `${v}/HarbourMarket_Scope_Statement_FR.pdf` },
   };
@@ -98,7 +116,8 @@ export const PT_SUBS: { group: PtClass; subs: PtSub[] }[] = [
   { group: "animal_core", subs: ["milk_yoghurts", "red_meat", "poultry", "eggs", "fish_seafood", "cheese", "other_animal"] },
 ];
 
-function compute(products: (Product & { key: string })[]) {
+/** factor: 1 for the provisional ratio (the file received); 1 / coverage of the department for the final ratio. */
+function compute(products: (Product & { key: string })[], factor: (p: Product) => number = () => 1) {
   const inPt = products.filter((p) => p.res.inPt);
   const inWwf = products.filter((p) => p.res.inWwf);
   // Protein Tracker: tonnes of protein, across all food
@@ -106,7 +125,7 @@ function compute(products: (Product & { key: string })[]) {
   const byClass = Object.fromEntries(PT_CLASSES.map((c) => [c, 0])) as Record<PtClass, number>;
   const bySub: Partial<Record<PtSub, number>> = {};
   for (const p of inPt) {
-    const t = (kg(p) * p.res.prot) / 100;
+    const t = (kg(p) * factor(p) * p.res.prot) / 100;
     prot += t; plant += t * p.res.plant;
     byClass[p.res.pt!] += t;
     if (p.res.level === "A") levelA += t;
@@ -117,7 +136,7 @@ function compute(products: (Product & { key: string })[]) {
   const cats: Record<string, number> = { meat_based: 0, seafood_based: 0, vegetarian: 0, vegan: 0 };
   let whole = 0, composite = 0;
   for (const p of inWwf) {
-    const t = kg(p) / 1000;
+    const t = (kg(p) * factor(p)) / 1000;
     const w = p.res.wwf!;
     if (w.struct === "composite") { composite += t; cats[w.cat!] += t; continue; }
     whole += t;
@@ -132,11 +151,20 @@ function compute(products: (Product & { key: string })[]) {
     pt: { ratio: plant / prot, protT: prot / 1000, plantT: plant / 1000, levelA: levelA / prot, byClass: Object.fromEntries(PT_CLASSES.map((c) => [c, byClass[c] / prot])) as Record<PtClass, number>,
       bySub: Object.fromEntries(Object.entries(bySub).map(([k, v]) => [k, v / 1000])) as Partial<Record<PtSub, number>> },
     wwf: { fg1: share(["FG1"]), fg2: share(["FG2"]), diet: share(FOOD_GROUPS), groups, cats, wholeT: whole, compositeT: composite, compositeShare: composite / (whole + composite) },
-    massT: inPt.reduce((a, p) => a + kg(p), 0) / 1000,
+    massT: inPt.reduce((a, p) => a + kg(p) * factor(p), 0) / 1000,
   };
 }
+const stretch = (p: Product) => 1 / (COVERAGE[p.raw.department] ?? 1);
 export type Results = ReturnType<typeof compute>;
 export const resultsFor = (d: Decisions): Results => compute(productsFor(d));
+/** The final ratio: every department stretched by its coverage. */
+export const finalFor = (d: Decisions): Results => compute(productsFor(d), stretch);
+/** The share of the food sales the file holds, by weight: below 80 %, no protein assessment. */
+export const heldFor = (d: Decisions) => {
+  const inPt = productsFor(d).filter((p) => p.res.inPt);
+  return inPt.reduce((a, p) => a + kg(p), 0) / inPt.reduce((a, p) => a + kg(p) * stretch(p), 0);
+};
+export const MIN_HELD = 0.8;
 export const RESULTS = resultsFor({});
 export const PHD = { fg1: 0.6, diet: 0.74 };
 

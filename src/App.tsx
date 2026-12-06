@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { AnomalyId, Decision, Decisions, Lang } from "./types";
-import { STEP_IDS, T, fill, type StepId } from "./i18n";
-import { ANOMALIES, ANOMALY_ORDER, BOOKING_URL, COLUMN_NAMES, DEMO_FILES, IN_PT, N, PHD, PRODUCTS, PT_CLASSES, PT_SUBS, FOOD_GROUPS, delimiterOf, downloads, fmtNum, fmtPct, isDemoFile, productsFor, resultsFor, tillLabel } from "./data";
+import { STEP_IDS, T, dept, fill, type StepId } from "./i18n";
+import { ANOMALIES, ANOMALY_ORDER, BOOKING_URL, COLUMN_NAMES, COVERAGE, DEMO_FILES, DEPARTMENTS, IN_PT, N, PHD, PRODUCTS, PT_CLASSES, PT_SUBS, FOOD_GROUPS, REVIEW, delimiterOf, downloads, finalFor, fmtNum, fmtPct, heldFor, isDemoFile, productsFor, resultsFor, tillLabel } from "./data";
 import { useRunner } from "./runner";
-import { CHECK_COUNT, CROSS, DELIVER_TOTAL, FILE_WINDOWS, FILL, checksScript, classifyScript, deliverScript, importScript, matchScript, qualityScript, ratiosScript, type Script } from "./engine";
+import { ACCURACY, CLASSIFY_CHECKS, DELIVER_CHECKS, DELIVER_TOTAL, FILE_WINDOWS, FILL, IMPROVEMENT, SPLIT_CHECKS, TABLE_ROWS, checksScript, classifyScript, deliverScript, enrichScript, finalScript, importScript, ratiosScript, reviewScript, splitScript, wwfText, type Script } from "./engine";
 import { RowsTable } from "./Table";
 
 type Status = "locked" | "ready" | "running" | "attention" | "done";
-const INITIAL: Record<StepId, Status> = { import: "ready", checks: "locked", classify: "locked", match: "locked", ratios: "locked", quality: "locked", deliver: "locked" };
-const STEP_ANOMALIES: Partial<Record<StepId, AnomalyId[]>> = { checks: ["ingredients", "weight"], match: ["protein"] };
+const INITIAL: Record<StepId, Status> = { import: "ready", checks: "locked", enrich: "locked", classify: "locked", review: "locked", split: "locked", ratios: "locked", final: "locked", deliver: "locked" };
+const STEP_ANOMALIES: Partial<Record<StepId, AnomalyId[]>> = { enrich: ["ingredients", "weight", "protein"] };
 const CLASS_COLOR = { animal_core: "var(--animal)", composite: "var(--comp)", plant_non_core: "var(--plant-2)", plant_core: "var(--plant)" } as const;
 
 const Ico = ({ d, size = 18 }: { d: string; size?: number }) => (
@@ -25,6 +25,7 @@ const I = {
   lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
   arrow: "M5 12h14M13 6l6 6-6 6",
   download: "M12 4v12M7 11l5 5 5-5M5 20h14",
+  external: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5",
 };
 const short = (s: string, n = 28) => (s.length > n ? `${s.slice(0, n).trimEnd()}…` : s);
 
@@ -61,9 +62,9 @@ export default function App() {
     const fr = lang === "fr";
     const row = `${fr ? "ligne" : "row"} ${a.row + 1} ${tillLabel(p, lang)}`;
     const text = d === "accepted"
-      ? (id === "ingredients" ? (fr ? `${row} : liste d'ingrédients remplacée par celle du code-barres (accepté)` : `${row}: ingredient list replaced by the one found by barcode (accepted)`)
+      ? (id === "ingredients" ? (fr ? `${row} : liste d'ingrédients remplacée par celle d'Open Food Facts (accepté)` : `${row}: ingredient list replaced by Open Food Facts' (accepted)`)
         : id === "weight" ? (fr ? `${row} : poids net fixé à ${fmtNum(Number(a.to), lang, 3)} kg, lu sur le libellé caisse (accepté)` : `${row}: net weight set to ${a.to} kg, from the till label (accepted)`)
-        : (fr ? `${tillLabel(p, lang)} : ${fmtNum(Number(a.to), lang, 1)} g retenus, issus d'Open Food Facts (accepté)` : `${tillLabel(p, lang)}: ${a.to} g kept, from Open Food Facts (accepted)`))
+        : (fr ? `${tillLabel(p, lang)} : ${fmtNum(Number(a.to), lang, 1)} g retenus, issus de CIQUAL (accepté)` : `${tillLabel(p, lang)}: ${a.to} g kept, from CIQUAL (accepted)`))
       : (id === "ingredients" ? (fr ? `${row} : liste d'ingrédients conservée telle que reçue (refusé), à confirmer avec le distributeur` : `${row}: ingredient list kept as received (declined), to confirm with the retailer`)
         : id === "weight" ? (fr ? `${row} : pas de poids net, le produit n'entre pas dans les tonnes (refusé)` : `${row}: no net weight, the product is left out of the tonnes (declined)`)
         : (fr ? `${tillLabel(p, lang)} : ${a.from} g conservés tels que déclarés (refusé), à confirmer avec le distributeur` : `${tillLabel(p, lang)}: ${a.from} g kept as declared (declined), to confirm with the retailer`));
@@ -92,9 +93,9 @@ export default function App() {
   const S = L.steps[view];
   const n = STEP_IDS.indexOf(view) + 1;
   const scripts: Partial<Record<StepId, (l: Lang) => Script>> = {
-    checks: checksScript, classify: classifyScript,
-    match: (l) => matchScript(l, decisions), ratios: (l) => ratiosScript(l, decisions),
-    quality: (l) => qualityScript(l, decisions), deliver: (l) => deliverScript(l, decisions),
+    checks: checksScript, enrich: enrichScript, classify: classifyScript, review: reviewScript,
+    split: (l) => splitScript(l, decisions), ratios: (l) => ratiosScript(l, decisions),
+    final: (l) => finalScript(l, decisions), deliver: (l) => deliverScript(l, decisions),
   };
   const imported = status.import === "done";
 
@@ -148,11 +149,13 @@ export default function App() {
             {st === "running" && <div className="progress"><i style={{ width: `${run.progress * 100}%` }} /></div>}
 
             {view === "import" && <ImportPanel lang={lang} status={status.import} error={fileError} fileName={fileName} onFile={onFile} marks={run.marks} />}
-            {view === "checks" && <ChecksPanel lang={lang} st={st} marks={run.marks} busy={run.busy} decisions={decisions} decide={decide} />}
-            {view === "classify" && <ClassifyPanel lang={lang} marks={run.marks} busy={run.busy} decisions={decisions} />}
-            {view === "match" && <MatchPanel lang={lang} st={st} marks={run.marks} busy={run.busy} decisions={decisions} decide={decide} />}
+            {view === "checks" && <ChecksPanel lang={lang} marks={run.marks} busy={run.busy} />}
+            {view === "enrich" && <EnrichPanel lang={lang} st={st} marks={run.marks} busy={run.busy} decisions={decisions} decide={decide} />}
+            {view === "classify" && <ClassifyPanel lang={lang} marks={run.marks} busy={run.busy} decisions={decisions} reviewed={status.review === "done"} />}
+            {view === "review" && <ReviewPanel lang={lang} marks={run.marks} />}
+            {view === "split" && <SplitPanel lang={lang} marks={run.marks} busy={run.busy} decisions={decisions} />}
             {view === "ratios" && <RatiosPanel lang={lang} marks={run.marks} decisions={decisions} />}
-            {view === "quality" && <QualityPanel lang={lang} marks={run.marks} decisions={decisions} />}
+            {view === "final" && <FinalPanel lang={lang} marks={run.marks} decisions={decisions} />}
             {view === "deliver" && <DeliverPanel lang={lang} st={st} marks={run.marks} progress={run.progress} decisions={decisions} />}
           </main>
 
@@ -230,15 +233,35 @@ function Anomalies({ lang, ids, marks, decisions, decide, canDecide }: { lang: L
   );
 }
 
+/** A short list of checks, each ticked as the engine passes it. */
+function ChecksCard({ lang, items, marks, prefix, vals, cols = 3 }: { lang: Lang; items: [string, string][]; marks: Set<string>; prefix: string; vals: Record<string, string | number>; cols?: number }) {
+  const L = T[lang];
+  return (
+    <div className="card">
+      <div className="ctitle">{L.checksTitle}</div>
+      <div className="checks flat" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+        {items.map(([t, d], i) => {
+          const ok = marks.has(`chk:${prefix}-${i}`);
+          return (
+            <div className="citem" key={t}>
+              <span className={`tick ${ok ? "ok" : ""}`}>{ok ? <Ico d={I.check} size={12} /> : null}</span>
+              <span>{t}<small>{ok ? fill(d, vals) : " "}</small></span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 // ------------------------------------------------------------ 2 · data checks
-function ChecksPanel({ lang, st, marks, busy, decisions, decide }: { lang: Lang; st: Status; marks: Set<string>; busy: boolean; decisions: Decisions; decide: (id: AnomalyId, d: Decision) => void }) {
+function ChecksPanel({ lang, marks, busy }: { lang: Lang; marks: Set<string>; busy: boolean }) {
   const L = T[lang];
   const scope = marks.has("scope");
   const inWwf = PRODUCTS.filter((p) => p.res.inWwf).length;
   return (
     <>
-      <Anomalies lang={lang} ids={["ingredients", "weight"]} marks={marks} decisions={decisions} decide={decide} canDecide={st === "attention"} />
-      <div className="grid2" style={{ marginTop: 14 }}>
+      <div className="grid2">
         <div className="card">
           <div className="ctitle">{L.inventory}</div>
           {FILL.map((f) => (
@@ -258,51 +281,129 @@ function ChecksPanel({ lang, st, marks, busy, decisions, decide }: { lang: Lang;
           </div>
         </div>
       </div>
-      <div style={{ marginTop: 14 }}><RowsTable view="checks" lang={lang} marks={marks} busy={busy} decisions={decisions} /></div>
+      <div style={{ marginTop: 14 }}><RowsTable view="checks" lang={lang} marks={marks} busy={busy} decisions={{}} /></div>
     </>
   );
 }
 
-// ------------------------------------------------------------ 3 · classification
-function ClassifyPanel({ lang, marks, busy, decisions }: { lang: Lang; marks: Set<string>; busy: boolean; decisions: Decisions }) {
+// ------------------------------------------------------------ 3 · databases
+function EnrichPanel({ lang, st, marks, busy, decisions, decide }: { lang: Lang; st: Status; marks: Set<string>; busy: boolean; decisions: Decisions; decide: (id: AnomalyId, d: Decision) => void }) {
+  const L = T[lang];
+  const found = IN_PT.filter((p) => marks.has(`db:${PRODUCTS.indexOf(p)}`));
+  const tables = TABLE_ROWS.filter((p) => marks.has(`tab:${PRODUCTS.indexOf(p)}`)).length + (marks.has("anom:protein") ? 1 : 0);
+  const lists = found.filter((p) => p.res.enrich?.added.includes("ingredients")).length;
+  const checked = found.filter((p) => p.res.protSrc === "declared" || ANOMALIES.some((a) => a.id === "protein" && PRODUCTS[a.row] === p)).length;
+  const n = [found.length, tables, lists, checked];
+  return (
+    <>
+      <div className="grid4" style={{ marginBottom: 14 }}>
+        {L.dbStats.map(([name, note], i) => <div className="stat" key={name}><b>{n[i]}</b><span><strong>{name}</strong>{note}</span></div>)}
+      </div>
+      <Anomalies lang={lang} ids={["ingredients", "weight", "protein"]} marks={marks} decisions={decisions} decide={decide} canDecide={st === "attention"} />
+      <div style={{ marginTop: 14 }}><RowsTable view="enrich" lang={lang} marks={marks} busy={busy} decisions={decisions} /></div>
+    </>
+  );
+}
+
+// ------------------------------------------------------------ 4 · classification
+function ClassifyPanel({ lang, marks, busy, decisions, reviewed }: { lang: Lang; marks: Set<string>; busy: boolean; decisions: Decisions; reviewed: boolean }) {
   const L = T[lang];
   const seen = (p: (typeof PRODUCTS)[number]) => marks.has(`cls:${PRODUCTS.indexOf(p)}`);
   const cards: [string, number, string, string][] = [
     ...(["reference", "model"] as const).map((r) => [r, IN_PT.filter((p) => p.res.route === r && seen(p)).length, L.routes[r], L.routeNotes[r]] as [string, number, string, string]),
     ["out", PRODUCTS.filter((p) => !p.res.inPt && seen(p)).length, ...L.routeOut],
   ];
+  const core = IN_PT.filter((p) => p.res.ptSub).length;
   return (
     <>
       <div className="grid3" style={{ marginBottom: 14 }}>
         {cards.map(([k, n, name, note]) => <div className={`stat ${k === "out" ? "out" : ""}`} key={k}><b>{n}</b><span><strong>{name}</strong>{note}</span></div>)}
       </div>
-      <RowsTable view="classify" lang={lang} marks={marks} busy={busy} decisions={decisions} />
+      <RowsTable view="classify" lang={lang} marks={marks} busy={busy} decisions={decisions} reviewed={reviewed} />
+      <div style={{ marginTop: 14 }}><ChecksCard lang={lang} items={L.classifyChecks.slice(0, CLASSIFY_CHECKS)} marks={marks} prefix="classify" vals={{ n: IN_PT.length, core }} /></div>
     </>
   );
 }
 
-// ------------------------------------------------------------ 4 · protein and split
-function MatchPanel({ lang, st, marks, busy, decisions, decide }: { lang: Lang; st: Status; marks: Set<string>; busy: boolean; decisions: Decisions; decide: (id: AnomalyId, d: Decision) => void }) {
+// ------------------------------------------------------------ 5 · expert review
+function ReviewPanel({ lang, marks }: { lang: Lang; marks: Set<string> }) {
   const L = T[lang];
-  const prot = ANOMALIES.find((a) => a.id === "protein")!;
-  const products = productsFor(decisions);
-  const inPt = products.filter((p) => p.res.inPt);
-  const known = (i: number) => (i === prot.row ? !!decisions.protein : marks.has(`prot:${i}`));
-  const srcs = (["declared", "reference", "off", "ciqual"] as const).map((s) => ({ s, n: inPt.filter((p) => p.res.protSrc === s && known(products.indexOf(p))).length }));
-  const splits = (["one_side", "ingredients", "nevo", "convention", "group"] as const).map((s) => ({ s, n: inPt.filter((p) => p.res.split === s && marks.has(`split:${products.indexOf(p)}`)).length }));
+  const S = L.roundState;
+  const corrected = REVIEW.corrected.length;
+  const state = [
+    marks.has("r1:applied") ? fill(S.corrected, { n: corrected }) : marks.has("r1:back") ? S.back : marks.has("r1:sent") ? S.sent : S.waiting,
+    marks.has("r2:done") ? S.coherent : S.waiting,
+    marks.has("r3:back") ? S.measured : marks.has("r3:sent") ? S.sent : S.waiting,
+  ];
+  const lit = [marks.has("r1:sent"), marks.has("r2:done"), marks.has("r3:sent")];
+  const done = [marks.has("r1:applied"), marks.has("r2:done"), marks.has("r3:back")];
+  const rows = [...IMPROVEMENT.map((x) => ({ ...x, round: 1 })), ...ACCURACY.map((p) => ({ p, as: ["random" as const], round: 3 }))];
+  const answer = (p: (typeof PRODUCTS)[number], first: boolean) => {
+    const r = first && p.res.first ? { ...p.res, ...p.res.first } : p.res;
+    const w = r.wwf;
+    const wwf = !w ? L.excludedA : w.struct === "composite" ? `${L.composite} · ${L.cats[w.cat!]}` : wwfText({ ...p, res: r }, lang, false);
+    return <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}><span className={`chip ${w?.struct === "composite" ? "composite" : w?.origin ?? ""}`}>{wwf}</span><span className={`chip ${r.pt}`}><i />{L.classes[r.pt!]}</span></span>;
+  };
   return (
     <>
-      <Anomalies lang={lang} ids={["protein"]} marks={marks} decisions={decisions} decide={decide} canDecide={st === "attention"} />
-      <div className="grid2" style={{ marginTop: 14 }}>
-        <div className="card"><div className="ctitle">{L.sourceCounts}</div><div className="counts">{srcs.map(({ s, n }) => <div className="count" key={s}><b>{n}</b>{L.sources[s]}</div>)}</div></div>
-        <div className="card"><div className="ctitle">{L.splitCounts}</div><div className="counts">{splits.map(({ s, n }) => <div className="count" key={s}><b>{n}</b>{L.splits[s]}</div>)}</div></div>
+      <div className="grid3" style={{ marginBottom: 14 }}>
+        {L.rounds.map(([name, note], i) => (
+          <div className={`stat round ${lit[i] ? "" : "out"}`} key={name}>
+            <b>{i === 0 ? IMPROVEMENT.length : i === 1 ? REVIEW.lookalikes.length : ACCURACY.length}</b>
+            <span><strong>{name}</strong>{note}<span className={`chip ${done[i] ? "ok" : lit[i] ? "warn" : "ghosted"}`} style={{ marginTop: 6 }}>{state[i]}</span></span>
+          </div>
+        ))}
       </div>
-      <div style={{ marginTop: 14 }}><RowsTable view="match" lang={lang} marks={marks} busy={busy} decisions={decisions} /></div>
+      <div className="card tablecard">
+        <div className="tscroll">
+          <table className="data v-review">
+            <thead><tr>{[L.reviewCols.product, L.reviewCols.as, L.reviewCols.model, L.reviewCols.reviewer].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+            <tbody>
+              {rows.map(({ p, as, round }) => {
+                if (!marks.has(`rv:${p.key}`)) return null;
+                const back = marks.has(round === 1 ? "r1:back" : "r3:back");
+                const fixed = REVIEW.corrected.includes(p.key);
+                return (
+                  <tr key={`${round}-${p.key}`} className="fresh">
+                    <td><span className="pn">{tillLabel(p, lang)}</span></td>
+                    <td><span style={{ display: "inline-flex", gap: 6 }}>{as.map((a) => <span className="chip" key={a}>{L.picks[a]}</span>)}</span></td>
+                    <td>{answer(p, true)}</td>
+                    <td>{!back ? <span className="dots"><i /><i /><i /></span>
+                      : fixed ? <div className="verdict"><span style={{ display: "flex", gap: 6, alignItems: "center" }}><span className="chip warn">{L.corrected}</span>{answer(p, false)}</span><small>{L.peasNote}</small></div>
+                      : <span className="chip ok">{L.ok}</span>}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div className="card" style={{ opacity: marks.has("r2:done") ? 1 : 0.35, transition: "opacity .5s" }}>
+        <p style={{ margin: 0, fontSize: 13.5, color: "var(--text)" }}>{fill(L.coherence, { p: tillLabel(PRODUCTS.find((x) => x.key === REVIEW.lookalikes[0])!, lang), n: IN_PT.length })}</p>
+        <p style={{ margin: "6px 0 0", fontSize: 13.5, color: "var(--text)", opacity: marks.has("r3:back") ? 1 : 0.35 }}>{L.accuracyNote}</p>
+      </div>
     </>
   );
 }
 
-// ------------------------------------------------------------ 5 · ratios
+// ------------------------------------------------------------ 6 · protein split
+function SplitPanel({ lang, marks, busy, decisions }: { lang: Lang; marks: Set<string>; busy: boolean; decisions: Decisions }) {
+  const L = T[lang];
+  const products = productsFor(decisions);
+  const inPt = products.filter((p) => p.res.inPt);
+  const splits = (["one_side", "ingredients", "convention", "group"] as const).map((s) => ({ s, n: inPt.filter((p) => p.res.split === s && marks.has(`split:${products.indexOf(p)}`)).length }));
+  return (
+    <>
+      <div className="grid2" style={{ marginBottom: 14 }}>
+        <div className="card"><div className="ctitle">{L.splitCounts}</div><div className="counts">{splits.map(({ s, n }) => <div className="count" key={s}><b>{n}</b>{L.splits[s]}</div>)}</div></div>
+        <ChecksCard lang={lang} items={L.splitChecks.slice(0, SPLIT_CHECKS)} marks={marks} prefix="split" vals={{ n: IN_PT.length }} cols={1} />
+      </div>
+      <RowsTable view="split" lang={lang} marks={marks} busy={busy} decisions={decisions} />
+    </>
+  );
+}
+
+// ------------------------------------------------------------ 7 · provisional ratios
 function Kpi({ lang, show, tone, method, value, label, refPos, refText }: { lang: Lang; show: boolean; tone: "wwf" | "pt"; method: string; value: number; label: string; refPos?: number; refText: ReactNode }) {
   return (
     <div className={`kpi ${tone}`} style={{ opacity: show ? 1 : 0.35, transition: "opacity .5s" }}>
@@ -371,50 +472,67 @@ function RatiosPanel({ lang, marks, decisions }: { lang: Lang; marks: Set<string
   );
 }
 
-// ------------------------------------------------------------ 6 · quality checks
-function QualityPanel({ lang, marks, decisions }: { lang: Lang; marks: Set<string>; decisions: Decisions }) {
+// ------------------------------------------------------------ 8 · final ratio
+function FinalPanel({ lang, marks, decisions }: { lang: Lang; marks: Set<string>; decisions: Decisions }) {
   const L = T[lang];
-  const kept = decisions.protein === "declined" ? "declined" : "accepted";
-  const vals = { n: IN_PT.length, ...CROSS, energy: L.energy[kept], cross: L.cross[kept] };
+  const R = resultsFor(decisions), F = finalFor(decisions);
+  const held = heldFor(decisions);
+  const lines: [string, number, number, string][] = [
+    [`WWF · ${L.wwfFg1}`, R.wwf.fg1, F.wwf.fg1, "fg1"],
+    [`WWF · ${L.wwfFg2}`, R.wwf.fg2, F.wwf.fg2, "fg2"],
+    [`WWF · ${L.wwfDiet}`, R.wwf.diet, F.wwf.diet, "diet"],
+    [`Protein Tracker · ${L.ptRatio}`, R.pt.ratio, F.pt.ratio, "pt"],
+  ];
   return (
-    <>
-      <div className="card">
-        <div className="checks">
-          {L.checkGroups.map(([g, items], gi) => (
-            <div className={`cgroup ${gi === 4 ? "wide" : ""}`} key={g}>
-              <h3>{g}</h3>
-              <div className="items">
-                {items.slice(0, CHECK_COUNT[gi]).map(([t, d], i) => {
-                  const ok = marks.has(`chk:${gi}-${i}`);
-                  return (
-                    <div className="citem" key={t}>
-                      <span className={`tick ${ok ? "ok" : ""}`}>{ok ? <Ico d={I.check} size={12} /> : null}</span>
-                      <span>{t}<small>{ok ? fill(d, vals) : " "}</small></span>
-                    </div>
-                  );
-                })}
-              </div>
+    <div className="grid2">
+      <div className="card" style={{ opacity: marks.has("q:back") ? 1 : 0.35, transition: "opacity .5s" }}>
+        <div className="ctitle">{L.questionnaire}</div>
+        <div className="crow head"><span>{L.covCols[0]}</span><span>{L.covCols[1]}</span><span>{L.covCols[2]}</span></div>
+        {DEPARTMENTS.map((d) => {
+          const on = marks.has(`cov:${d}`);
+          const c = COVERAGE[d];
+          return (
+            <div className="crow" key={d}>
+              <span>{dept(d, lang)}</span>
+              <span className="covbar"><span className="track"><i style={{ width: on ? `${c * 100}%` : 0, background: c < 0.85 ? "var(--animal)" : "var(--green-2)" }} /></span><b>{on ? fmtPct(c, lang, 0) : ""}</b></span>
+              <span className="num">{on ? `×${fmtNum(1 / c, lang, 2)}` : ""}</span>
             </div>
-          ))}
+          );
+        })}
+        <div className="held" style={{ opacity: marks.has("held") ? 1 : 0 }}>
+          <span className="chip ok">✓</span> {fill(L.held, { v: fmtPct(held, lang) })} <span className="muted">· {L.minHeld}</span>
         </div>
       </div>
-      <div className="card" style={{ opacity: marks.has("sample") ? 1 : 0.35, transition: "opacity .5s" }}>
-        <div className="ctitle"><span>{L.sample}</span><span className="chip ink"><Ico d={I.lock} size={12} /> {L.sealed}</span></div>
-        <p style={{ margin: 0, fontSize: 14, color: "var(--text)", maxWidth: "80ch" }}>{L.sampleText}</p>
+      <div className="card">
+        <div className="ctitle">{L.compare}</div>
+        <div className="frow3 head"><span>{L.compareCols[0]}</span><span>{L.compareCols[1]}</span><span>{L.compareCols[2]}</span></div>
+        {lines.map(([name, a, b, k]) => {
+          const on = marks.has(`fin:${k}`);
+          return (
+            <div className={`frow3 ${k === "pt" ? "pt" : ""}`} key={k}>
+              <span>{name}</span>
+              <span className="num muted">{fmtPct(a, lang)}</span>
+              <b className="num">{on ? fmtPct(b, lang) : "…"}</b>
+            </div>
+          );
+        })}
+        <p className="legend" style={{ marginTop: 14, maxWidth: "60ch" }}>{L.compareNote}</p>
       </div>
-    </>
+    </div>
   );
 }
 
-// ------------------------------------------------------------ 7 · deliverables
+// ------------------------------------------------------------ 9 · deliverables
 function DeliverPanel({ lang, st, marks, progress, decisions }: { lang: Lang; st: Status; marks: Set<string>; progress: number; decisions: Decisions }) {
   const L = T[lang];
   const D = downloads(decisions);
-  const icons = [I.report, I.sheet, I.table, I.doc];
-  const hrefs = [D.report[lang], D.workbook, D.csv, D.scope[lang]];
+  const icons = [I.report, I.sheet, I.sheet, I.table, I.doc];
+  const hrefs = [D.report[lang], D.workbook, D.adjust, D.csv, D.scope[lang]];
+  const online = [true, true, true, false, false];        // Google Slides and Google Sheets open in a new tab
   const total = DELIVER_TOTAL;
   return (
     <>
+      <div style={{ marginBottom: 14 }}><ChecksCard lang={lang} items={L.deliverChecks.slice(0, DELIVER_CHECKS)} marks={marks} prefix="deliver" vals={{}} cols={4} /></div>
       <div className="files">
         {L.files.map(([name, desc], i) => {
           const ready = marks.has(`file:${i}`);
@@ -426,7 +544,9 @@ function DeliverPanel({ lang, st, marks, progress, decisions }: { lang: Lang; st
               <div>
                 <b>{name}</b>
                 <p>{desc}</p>
-                {ready ? <a className="dl" href={hrefs[i]} download><Ico d={I.download} size={14} />{L.download}</a>
+                {ready ? (online[i]
+                    ? <a className="dl" href={hrefs[i]} target="_blank" rel="noopener"><Ico d={I.external} size={14} />{L.open}</a>
+                    : <a className="dl" href={hrefs[i]} download><Ico d={I.download} size={14} />{L.download}</a>)
                   : st === "running" && p > 0 ? <><div className="bar"><i style={{ width: `${p * 100}%` }} /></div><span className="chip ghosted">{L.building}…</span></>
                   : null}
               </div>
@@ -434,6 +554,7 @@ function DeliverPanel({ lang, st, marks, progress, decisions }: { lang: Lang; st
           );
         })}
       </div>
+      {marks.has("refdb") && <p className="refdb">{fill(L.refDb, { n: IN_PT.length })}</p>}
       {st === "done" && (
         <div className="cta">
           <div><h2>{L.ctaTitle}</h2><p>{L.ctaText}</p></div>

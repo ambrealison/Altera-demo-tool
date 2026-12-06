@@ -273,3 +273,26 @@ table.data.v-checks td .pn { max-width: 260px; }
 table.data.v-classify td .pn { max-width: 250px; }
 table.data.v-classify td .chip { font-size: 11px; padding: 3px 8px; }
 table.data.v-classify td, table.data.v-classify th { padding-left: 7px; padding-right: 7px; }
+
+/* nine steps: databases, expert review, final ratio */
+.grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.stat.round > span:last-child { display: flex; flex-direction: column; align-items: flex-start; }
+.checks.flat { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 26px; }
+table.data.v-review td .chip { font-size: 11px; padding: 3px 8px; }
+table.data.v-enrich td .chip { font-size: 11px; }
+.crow { display: grid; grid-template-columns: 150px minmax(0, 1fr) 56px; gap: 12px; align-items: center; padding: 5px 0; font-size: 13px; border-bottom: 1px solid var(--line-2); }
+.crow.head, .frow3.head { font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
+.crow .num { text-align: right; color: var(--muted); }
+.covbar { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 10px; align-items: center; }
+.covbar b { text-align: right; font-variant-numeric: tabular-nums; font-size: 12.5px; }
+.held { margin-top: 12px; font-size: 13.5px; display: flex; align-items: center; gap: 8px; transition: opacity .5s; }
+.frow3 { display: grid; grid-template-columns: minmax(0, 1fr) 90px 90px; gap: 12px; align-items: center; padding: 10px 0; font-size: 13.5px; border-bottom: 1px solid var(--line-2); }
+.frow3 > :not(:first-child) { text-align: right; }
+.frow3 b { font-family: var(--display); font-weight: 900; font-size: 22px; color: var(--green); }
+.frow3.pt b { color: var(--lav-ink); }
+.muted { color: var(--muted); }
+.refdb { margin: 14px 2px 0; font-size: 13px; color: var(--muted); }
+.files { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.verdict small { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); white-space: normal; }
+table.data.v-review td:last-child { white-space: normal; min-width: 240px; }
+.verdict > span { flex-wrap: wrap; }

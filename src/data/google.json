@@ -1,0 +1,69 @@
+{
+ "folder": "1OygOAb2vkorqD8EuI271bYJt_cO4AP66",
+ "variants": {
+  "aaa": {
+   "report": {
+    "en": "1pc-4JwS67V98S6WI0BedL2dVjpTIi_l225iZA2fWYMM",
+    "fr": "1CZEyB3VeZ93sbGl8mgamtvBSxl6a5DGxbSZN-7jNrfg"
+   },
+   "workbook": "1EbLvUnhM0SlOHeYKNRLrFGx6_FOMEqAHZByE-bxblmU",
+   "adjust": "1LUg6ncnhEYpRCT2zX6PdVil2NJibiQMrt0KKkKiANCg"
+  },
+  "aad": {
+   "report": {
+    "en": "1y4lT62B1k0mOl5uMQN05eAj8O6hZGjLXvY9j3bRVT3M",
+    "fr": "1SoKHgVuTo3xYTwgjML7lvZCaKysdybXQ77KMTxPBZB4"
+   },
+   "workbook": "1o8ZS6XCRdkAKMlVwiKfYrWzw_0ZaiphNvIEBljVYlFY",
+   "adjust": "1GPiXL9ojLA5YzgHktvK8W3TGP5_bnfR-ffspHM7M_34"
+  },
+  "ada": {
+   "report": {
+    "en": "1CzF0ImmLIxdzLFmFJPqq6-YYMRcD9Y78yADReyevTko",
+    "fr": "172HwKqNwtuuEQn-0qRvTDocrNUNvcBPOvWQ7bQ3oOzE"
+   },
+   "workbook": "1wVDwKkwR8v7cSsVPb9MKTByWROaWS_ThexpfEBfUkYk",
+   "adjust": "1LevHfHDqiAnMB1cJ6CA6KDWrZ6ids22D7N57xyYE2kE"
+  },
+  "add": {
+   "report": {
+    "en": "1YuiDBw4kx3lmBLSvWfxYVK70P4p1ReCXCD_g9k8-AO8",
+    "fr": "1nQ8bSnXpAj19IzI9MpBgNFl9nCdWiSUf71ujeD95iWQ"
+   },
+   "workbook": "1r979EE4diPdBjkg69BQejMOm1YDTGamKsr4RPRyi7Fs",
+   "adjust": "1q2g11RA9IVTtUaLDRGTsDDWoqQA9n2oP_JCBpROEr68"
+  },
+  "daa": {
+   "report": {
+    "en": "1X3DfHE8wK1sw5FTRXu7-HvS53xX_0PVpjkHQ9SyFAtY",
+    "fr": "1eFgEA24zJ7XkYFzkGcEgYPSkdEjYquYEFwqqX_INHmI"
+   },
+   "workbook": "1Bgu-4G9xxiDNI-uVajOiRaRmR6tBgzQ3Lw09OTFXFWM",
+   "adjust": "13hxzI0tvyHhv6o0-Nnm7gi4GggEecWwMiDIaKC26_2U"
+  },
+  "dad": {
+   "report": {
+    "en": "1_RNijsQ_PLfblNRrLbSag-t4yKvaq1ov9-9mIvDLdqU",
+    "fr": "1ONWr5GbRkFS7IVP0ne8Zj0P-W4mWjaucBcFZ6teQsyQ"
+   },
+   "workbook": "1pbVQAsTuVEmp7n1RZ8DyB7Lv9EaSnqlisgH4X-3bUyc",
+   "adjust": "132yLORdziyqkWXd3nx8yL79J6HoXr2qyexcL4UG0Y_U"
+  },
+  "dda": {
+   "report": {
+    "en": "1E_GA6RhpS7qoWmmx0gslSPDPIXgbXkKOpzCI5PB0h28",
+    "fr": "1wmEmEnzDpWQtA_YKo_sLsbdRTXOfG8Aq5U6qBQRINiE"
+   },
+   "workbook": "1VnQ8VCUAcmNYW2u1b3a9aPyTiz8DcANdUoBwZ8r026U",
+   "adjust": "1R059h_b5nlhRRlkt99_UzPFKDBPLABMicypXmzwZDTc"
+  },
+  "ddd": {
+   "report": {
+    "en": "1dN2EvOQfNvMdMq-b3w_mZRRsVsynJyL5suz2hTTfRPA",
+    "fr": "1dkYH34F8ya_nJSrOCgRPK8mAx65hn_a4IsBhY3zAjdg"
+   },
+   "workbook": "1MVct4Tiw8DrZzlMNSTKoWFTKvWfgAvGExBwgL96E4x4",
+   "adjust": "1bm52YQpQ8MmCGDxkej2LdBR7rSGgNbbzeuOJqFePAqU"
+  }
+ }
+}

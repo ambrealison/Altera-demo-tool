@@ -4,7 +4,7 @@
 import type { Event } from "./runner";
 import { spread } from "./runner";
 import type { Decisions, Lang, Product } from "./types";
-import { ANOMALIES, COLUMNS, COLUMN_NAMES, IN_PT, N, PRODUCTS, fmtNum, fmtPct, resultsFor, tillLabel } from "./data";
+import { ANOMALIES, COLUMNS, COLUMN_NAMES, COVERAGE, DEPARTMENTS, IN_PT, N, PRODUCTS, REVIEW, byKey, fmtNum, fmtPct, finalFor, heldFor, resultsFor, tillLabel } from "./data";
 import built from "./data/deliverables.json";
 
 const idx = (key: string) => PRODUCTS.findIndex((p) => p.key === key);
@@ -64,25 +64,40 @@ export function checksScript(lang: Lang): Script {
   const ev: Event[] = [{ at: 150, log: { tag: "file", text: fr ? `Inventaire de ${COLUMNS.length} colonnes sur ${N} lignes` : `Inventory of ${COLUMNS.length} columns over ${N} rows` } }];
   const shown = FILL.filter((f) => f.rate < 1);
   spread(shown.length, 500, 2100, 3).forEach((at, i) => ev.push({ at, log: { tag: "file", text: `${COLUMN_NAMES[lang][shown[i].i]}${fr ? " :" : ":"} ${fmtPct(shown[i].rate, lang, 0)} ${fr ? "rempli" : "filled"}` } }));
-  const a = ANOMALIES.find((x) => x.id === "ingredients")!, w = ANOMALIES.find((x) => x.id === "weight")!;
-  const row = fr ? "ligne" : "row";
+  const w = ANOMALIES.find((x) => x.id === "weight")!;
   ev.push(
     { at: 2300, mark: "fill" },
-    { at: 2600, log: { tag: "ean", text: fr ? `${N} codes-barres vérifiés par la clé de contrôle GS1 : tous valides · aucun doublon` : `${N} barcodes checked against the GS1 check digit: all valid · no duplicates` } },
-    { at: 3100, log: { tag: "file", text: fr ? "Listes d'ingrédients comparées au nom et au code-barres de chaque produit" : "Ingredient lists compared with each product's name and barcode" } },
-    { at: 3600, log: { tag: "warn", text: fr ? `${row} ${a.row + 1} ${label(PRODUCTS[a.row], lang)} : la liste d'ingrédients est celle d'un autre produit (pommes de terre, huiles végétales, sel) · le code-barres fait foi` : `${row} ${a.row + 1} ${label(PRODUCTS[a.row], lang)}: the ingredient list belongs to another product (potatoes, vegetable oils, salt) · the barcode is trusted`, warn: true }, mark: "anom:ingredients" },
-    { at: 4200, log: { tag: "weight", text: fr ? `${N - 1} poids nets sur ${N}` : `${N - 1} of ${N} net weights present` } },
-    { at: 4700, log: { tag: "warn", text: fr ? `${row} ${w.row + 1} ${label(PRODUCTS[w.row], lang)} : poids net manquant · "175G" lu sur le libellé caisse` : `${row} ${w.row + 1} ${label(PRODUCTS[w.row], lang)}: net weight missing · "175G" read from the till label`, warn: true }, mark: "anom:weight" },
-    { at: 5300, log: { tag: "scope", text: fr ? `${row} ${idx("lotus") + 1} ${label(P("lotus"), lang)} → non alimentaire, hors des deux périmètres` : `${row} ${idx("lotus") + 1} ${label(P("lotus"), lang)} → non-food, out of both scopes` } },
-    { at: 5800, log: { tag: "scope", text: fr ? `Liste d'exclusion WWF : ${label(P("cola"), lang)} (soda), ${label(P("beer"), lang)} (alcool)` : `WWF exclusion list: ${label(P("cola"), lang)} (soft drink), ${label(P("beer"), lang)} (alcohol)` } },
-    { at: 6250, log: { tag: "scope", text: fr ? `Périmètre WWF : ${PRODUCTS.filter((p) => p.res.inWwf).length} produits` : `WWF scope: ${PRODUCTS.filter((p) => p.res.inWwf).length} products` } },
-    { at: 6650, log: { tag: "scope", text: fr ? `Périmètre Protein Tracker : ${IN_PT.length} produits, toute l'alimentation` : `Protein Tracker scope: ${IN_PT.length} products, all food` }, mark: "scope" },
-    { at: 7000, log: { tag: "warn", text: fr ? "2 anomalies attendent une décision" : "2 anomalies need a decision", warn: true } },
+    { at: 2700, log: { tag: "ean", text: fr ? `${N} codes-barres vérifiés par la clé de contrôle GS1 : tous valides · aucun doublon` : `${N} barcodes checked against the GS1 check digit: all valid · no duplicates` } },
+    { at: 3200, mark: "gap:weight", log: { tag: "weight", text: fr ? `${N - 1} poids nets sur ${N} · ${label(PRODUCTS[w.row], lang)} sans poids` : `${N - 1} of ${N} net weights · ${label(PRODUCTS[w.row], lang)} has none` } },
+    { at: 3800, log: { tag: "scope", text: fr ? `${label(P("lotus"), lang)} → non alimentaire, hors des deux périmètres` : `${label(P("lotus"), lang)} → non-food, out of both scopes` } },
+    { at: 4300, log: { tag: "scope", text: fr ? `Liste d'exclusion WWF : ${label(P("cola"), lang)} (soda), ${label(P("beer"), lang)} (alcool)` : `WWF exclusion list: ${label(P("cola"), lang)} (soft drink), ${label(P("beer"), lang)} (alcohol)` } },
+    { at: 4800, mark: "scope", log: { tag: "scope", text: fr ? `Périmètre Protein Tracker : ${IN_PT.length} produits, toute l'alimentation` : `Protein Tracker scope: ${IN_PT.length} products, all food` } },
   );
-  return { events: ev, total: 7200 };
+  return { events: ev, total: 5100 };
 }
 
-// ------------------------------------------------------------ 3 · classification
+// ------------------------------------------------------------ 3 · databases
+/** Open Food Facts by barcode for every food product, then NEVO and CIQUAL by name where it falls short. */
+export const TABLE_ROWS = IN_PT.filter((p) => p.res.tables && (p.res.tables.nevo || p.res.tables.ciqual) && p.res.protSrc === "nevo");
+export function enrichScript(lang: Lang): Script {
+  const fr = lang === "fr";
+  const ev: Event[] = [{ at: 150, log: { tag: "off", text: fr ? `${IN_PT.length} produits alimentaires cherchés dans Open Food Facts par code-barres` : `${IN_PT.length} food products looked up in Open Food Facts by barcode` } }];
+  spread(IN_PT.length, 400, 3600, 7).forEach((at, i) => {
+    const p = IN_PT[i];
+    const a = ANOMALIES.find((x) => x.row === idx(p.key));
+    ev.push({ at, mark: `db:${idx(p.key)}`, log: { tag: "off", text: `${p.res.ean} ${label(p, lang)} → ${fr ? "trouvé" : "found"}` } });
+    if (a) ev.push({ at: at + 120, mark: `anom:${a.id}`, log: { tag: "warn", warn: true, text: `${label(p, lang)} · ${a.id}` } });
+  });
+  spread(TABLE_ROWS.length, 3900, 4800, 11).forEach((at, i) => {
+    const p = TABLE_ROWS[i];
+    ev.push({ at, mark: `tab:${idx(p.key)}`, log: { tag: "nevo", text: `${label(p, lang)} : NEVO ${p.res.tables!.nevo?.[0] ?? ""} → ${fmtNum(p.res.prot, lang)} g` } });
+  });
+  ev.push({ at: 5200, mark: "tables", log: { tag: "warn", warn: true, text: fr ? "3 valeurs attendent une décision" : "3 values need a decision" } });
+  return { events: ev, total: 5500 };
+}
+
+// ------------------------------------------------------------ 4 · classification
+export const CLASSIFY_CHECKS = 5;
 export function classifyScript(lang: Lang): Script {
   const fr = lang === "fr";
   const ev: Event[] = [{ at: 150, log: { tag: "rules", text: fr ? `${IN_PT.length} produits à classer · base de référence Altera d'abord, puis modèle de langage pour le reste` : `${IN_PT.length} products to classify · Altera reference database first, then a language model for anything remaining` } }];
@@ -90,73 +105,55 @@ export function classifyScript(lang: Lang): Script {
   ev.push({ at: 350, mark: `cls:${idx(out.key)}`, log: { tag: "scope", text: fr ? `${label(out, lang)} → hors périmètre, non alimentaire : non classé` : `${label(out, lang)} → out of scope, non-food: not classified` } });
   const ref = IN_PT.filter((p) => p.res.route === "reference");
   const mod = IN_PT.filter((p) => p.res.route === "model");
-  spread(ref.length, 600, 3700, 5).forEach((at, i) => {
+  spread(ref.length, 600, 3300, 5).forEach((at, i) => {
     const p = ref[i];
     ev.push({ at, mark: `cls:${idx(p.key)}`, log: { tag: "ref", text: `${p.res.ean} ${label(p, lang)} → ${fr ? "connu" : "known"} · ${wwfText(p, lang)} | ${CLS[p.res.pt!]}` } });
   });
-  ev.push({ at: 4000, log: { tag: "model", text: fr ? `${mod.length} produits envoyés en un lot · instructions communes en cache · raisonnement désactivé` : `${mod.length} products sent in one batch · shared instructions cached · reasoning off` } });
-  spread(mod.length, 4400, 8900, 11).forEach((at, i) => {
+  ev.push({ at: 3600, log: { tag: "model", text: fr ? `${mod.length} produits lus un par un · WWF, puis Protein Tracker, puis le sous-groupe des produits core` : `${mod.length} products read one at a time · WWF, then the Protein Tracker, then the sub-group of core products` } });
+  spread(mod.length, 3900, 7800, 11).forEach((at, i) => {
     const p = mod[i];
-    ev.push({ at, mark: `cls:${idx(p.key)}`, log: { tag: "model", text: `${label(p, lang)} → ${wwfText(p, lang)} | ${CLS[p.res.pt!]} · ${fmtNum(p.res.conf, lang, 2)}` } });
+    ev.push({ at, mark: `cls:${idx(p.key)}`, log: { tag: "model", text: `${label(p, lang)} → ${wwfText(p, lang)} | ${CLS[(p.res.first ?? p.res).pt!]} · ${fmtNum(p.res.conf, lang, 2)}` } });
   });
-  ev.push({ at: 9200, log: { tag: "rules", text: fr ? "Assembleur : aucun groupe sur les composés ✓ · sous-groupes en FG1, FG2, FG3, FG5 seulement ✓ · ×10 sur le fromage seulement ✓" : "Assembler: no food group on composites ✓ · sub-groups only in FG1, FG2, FG3, FG5 ✓ · ×10 on cheese only ✓" } });
-  return { events: ev, total: 9500 };
+  for (let i = 0; i < CLASSIFY_CHECKS; i++) ev.push({ at: 8200 + i * 380, mark: `chk:classify-${i}` });
+  return { events: ev, total: 8200 + CLASSIFY_CHECKS * 380 + 200 };
 }
 
-// ------------------------------------------------------------ 4 · protein and split
-const SIM: Record<string, number> = { peas: 0.91, mash: 0.88 };
-/** CIQUAL names its foods in French, NEVO in Dutch: the log glosses them in the reader's language. */
-const GLOSS: Record<Lang, Record<string, string>> = {
-  en: { peas: "garden peas, canned, drained", mash: "mashed potato, dehydrated flakes", pringles: "crisps, flavoured" },
-  fr: { pringles: "chips aromatisées" },
-};
-const matched = (p: Product & { key: string }, lang: Lang) => `"${p.res.matched}"${GLOSS[lang][p.key] ? ` (${GLOSS[lang][p.key]})` : ""}`;
-
-export function matchScript(lang: Lang, decisions: Decisions): Script {
+// ------------------------------------------------------------ 5 · expert review
+export const IMPROVEMENT = REVIEW.improvement.map(([k, as]) => ({ p: byKey(k), as }));
+export const ACCURACY = REVIEW.accuracy.map((k) => byKey(k));
+export function reviewScript(lang: Lang): Script {
   const fr = lang === "fr";
-  const prot = ANOMALIES.find((a) => a.id === "protein")!;
-  const declared = IN_PT.filter((p) => p.res.protSrc === "declared");
-  const ev: Event[] = [{ at: 150, log: { tag: "declared", text: fr ? `${declared.length + 1} teneurs déclarées · contrôle d'énergie 4 × P + 9 × L + 4 × G (bière exclue : alcool)` : `${declared.length + 1} declared protein values · energy check 4 × P + 9 × F + 4 × C (beer left out: alcohol)` } }];
-  spread(declared.length, 450, 1800, 13).forEach((at, i) => ev.push({ at, mark: `prot:${idx(declared[i].key)}` }));
-  const sp = PRODUCTS[prot.row];
-  ev.push({ at: 2000, mark: "anom:protein", log: { tag: "warn", warn: true, text: fr ? `${label(sp, lang)} : ${prot.from} g déclarés · 562 kcal calculées, ${sp.raw.energy_kcal_100g} sur l'étiquette → chiffre par paquet` : `${label(sp, lang)}: ${prot.from} g declared · 562 kcal computed, ${sp.raw.energy_kcal_100g} on the label → per-pack figure` } });
-  const by = (s: string) => IN_PT.filter((p) => p.res.protSrc === s && p.key !== sp.key);
-  const g = (p: Product) => `${fmtNum(p.res.prot, lang)} g`;
-  spread(by("reference").length, 2500, 3300, 17).forEach((at, i) => {
-    const p = by("reference")[i];
-    ev.push({ at, mark: `prot:${idx(p.key)}`, log: { tag: "ref", text: fr ? `${label(p, lang)} : base de référence Altera, par code-barres → ${g(p)}` : `${label(p, lang)}: Altera reference database, by barcode → ${g(p)}` } });
-  });
-  spread(by("off").length, 3500, 4800, 19).forEach((at, i) => {
-    const p = by("off")[i];
-    ev.push({ at, mark: `prot:${idx(p.key)}`, log: { tag: "off", text: `${label(p, lang)}${fr ? " :" : ":"} Open Food Facts ${p.res.ean} → ${g(p)}` } });
-  });
-  spread(by("ciqual").length, 5000, 5700, 23).forEach((at, i) => {
-    const p = by("ciqual")[i];
-    ev.push({ at, mark: `prot:${idx(p.key)}`, log: { tag: "ciqual", text: `${label(p, lang)}${fr ? " : rapprochement par nom" : ": name match"} ${matched(p, lang)}, ${fr ? "similarité" : "similarity"} ${fmtNum(SIM[p.key], lang, 2)} → ${g(p)}` } });
-  });
+  const ev: Event[] = [{ at: 200, mark: "r1:sent", log: { tag: "review", text: fr ? `Tour 1 : ${IMPROVEMENT.length} produits envoyés au relecteur` : `Round 1: ${IMPROVEMENT.length} products sent to the reviewer` } }];
+  spread(IMPROVEMENT.length, 400, 2300, 13).forEach((at, i) => ev.push({ at, mark: `rv:${IMPROVEMENT[i].p.key}` }));
+  ev.push(
+    { at: 3000, mark: "r1:back", log: { tag: "review", text: fr ? "Verdicts reçus, relus et tracés" : "Verdicts back, read and traced" } },
+    { at: 3900, mark: "r1:applied" },
+    { at: 4800, mark: "r2:done", log: { tag: "review", text: fr ? "Tour 2 : cohérence" : "Round 2: coherence" } },
+    { at: 5600, mark: "r3:sent", log: { tag: "review", text: fr ? `Tour 3 : ${ACCURACY.length} produits tirés au hasard` : `Round 3: ${ACCURACY.length} products drawn at random` } },
+  );
+  spread(ACCURACY.length, 5800, 7300, 17).forEach((at, i) => ev.push({ at, mark: `rv:${ACCURACY[i].key}` }));
+  ev.push({ at: 8100, mark: "r3:back", log: { tag: "review", text: fr ? "Verdicts reçus · exactitude mesurée" : "Verdicts back · accuracy measured" } });
+  return { events: ev, total: 8500 };
+}
 
+// ------------------------------------------------------------ 6 · protein split
+export const SPLIT_CHECKS = 2;
+export function splitScript(lang: Lang, decisions: Decisions): Script {
+  const fr = lang === "fr";
   const one = IN_PT.filter((p) => p.res.split === "one_side");
   const zero = IN_PT.filter((p) => p.res.split === "zero");
-  ev.push({ at: 6300, log: { tag: "split", text: fr ? `Partage végétal / animal : ${one.length} produits d'une seule origine → 100 % végétal ou 100 % animal` : `Plant / animal split: ${one.length} single-origin products → 100% plant or 100% animal` } });
-  spread(one.length, 6350, 6900, 29).forEach((at, i) => ev.push({ at, mark: `split:${idx(one[i].key)}` }));
-  ev.push({ at: 7100, log: { tag: "split", text: fr ? `${zero.length} produits sans protéines : ${zero.map((p) => label(p, lang)).join(", ")}` : `${zero.length} products carry no protein: ${zero.map((p) => label(p, lang)).join(", ")}` } });
-  zero.forEach((p) => ev.push({ at: 7150, mark: `split:${idx(p.key)}` }));
-  const n = P("nutella"), l = P("lasagne"), pr = P("pringles"), pz = P("pizza");
-  const pl = (p: Product) => `${fr ? "végétal" : "plant"} ${fmtPct(p.res.plant, lang, 0)} · ${fr ? "niveau" : "level"} ${p.res.level}`;
+  const ev: Event[] = [{ at: 150, log: { tag: "split", text: fr ? `${one.length} produits d'une seule origine → 100 % végétal ou 100 % animal` : `${one.length} single-origin products → 100% plant or 100% animal` } }];
+  spread(one.length, 300, 2600, 29).forEach((at, i) => ev.push({ at, mark: `split:${idx(one[i].key)}` }));
+  zero.forEach((p) => ev.push({ at: 2800, mark: `split:${idx(p.key)}` }));
   const kept = decisions.ingredients === "declined";
-  ev.push(
-    { at: 7550, mark: `split:${idx(n.key)}`, log: { tag: "split", text: kept
-      ? (fr ? `${label(n, lang)} : liste d'ingrédients telle que reçue (pommes de terre 66 %, huiles végétales, sel) → végétal 100 % · niveau A` : `${label(n, lang)}: ingredient list as received (potatoes 66%, vegetable oils, salt) → plant 100% · level A`)
-      : (fr ? `${label(n, lang)} : liste d'ingrédients (noisettes 13 %, cacao 7,4 %, lait écrémé en poudre 6,6 %) → ${pl(n)}` : `${label(n, lang)}: ingredient list (hazelnuts 13%, cocoa 7.4%, skimmed milk powder 6.6%) → ${pl(n)}`) } },
-    { at: 8050, mark: `split:${idx(l.key)}`, log: { tag: "split", text: fr ? `${label(l, lang)} : béchamel en tête de liste → Animal core · ses protéines suivent son groupe : 100 % animal` : `${label(l, lang)}: béchamel first in the list → Animal core · its protein follows its group: 100% animal` } },
-    { at: 8550, mark: `split:${idx(pr.key)}`, log: { tag: "nevo", text: fr ? `${label(pr, lang)} : NEVO ${matched(pr, lang)}, choisi parmi 4 candidats → ${pl(pr)}` : `${label(pr, lang)}: NEVO ${matched(pr, lang)}, chosen from 4 candidates → ${pl(pr)}` } },
-    { at: 9150, mark: `split:${idx(pz.key)}`, log: { tag: "nevo", text: fr ? `${label(pz, lang)} : pas de liste d'ingrédients · candidats NEVO Pizza margherita, Pizza salami, Pizza tonno · le modèle s'abstient → convention 50/50 · niveau B` : `${label(pz, lang)}: no ingredient list · NEVO candidates Pizza margherita, Pizza salami, Pizza tonno · the model abstains → 50/50 convention · level B` } },
-    { at: 9600, log: { tag: "warn", warn: true, text: fr ? "1 valeur attend une décision" : "1 value needs a decision" } },
-  );
-  return { events: ev, total: 9800 };
+  for (const [at, k] of [[3300, "nutella"], [3900, "pizza"], [4500, "lasagne"], [5100, "pringles"]] as [number, string][]) {
+    ev.push({ at, mark: `split:${idx(k)}`, log: { tag: "split", text: `${label(P(k), lang)}${k === "nutella" && kept ? (fr ? " · liste telle que reçue" : " · list as received") : ""}` } });
+  }
+  for (let i = 0; i < SPLIT_CHECKS; i++) ev.push({ at: 5700 + i * 450, mark: `chk:split-${i}` });
+  return { events: ev, total: 5700 + SPLIT_CHECKS * 450 + 200 };
 }
 
-// ------------------------------------------------------------ 5 · ratios
+// ------------------------------------------------------------ 7 · provisional ratios
 export function ratiosScript(lang: Lang, decisions: Decisions): Script {
   const fr = lang === "fr";
   const R = resultsFor(decisions);
@@ -164,84 +161,58 @@ export function ratiosScript(lang: Lang, decisions: Decisions): Script {
   return {
     total: 5200,
     events: [
-      { at: 150, log: { tag: "calc", text: fr ? `Masse vendue = unités × poids net · ${IN_PT.length} produits · ${fmtNum(R.massT, lang, 0)} t` : `Mass sold = units × net weight · ${IN_PT.length} products · ${fmtNum(R.massT, lang, 0)} t` } },
+      { at: 150, log: { tag: "calc", text: fr ? `Volumes contrôlés · masse vendue = unités × poids net · ${IN_PT.length} produits · ${fmtNum(R.massT, lang, 0)} t` : `Volumes checked · mass sold = units × net weight · ${IN_PT.length} products · ${fmtNum(R.massT, lang, 0)} t` } },
       { at: 900, log: { tag: "calc", text: fr ? "WWF · produits simples en tonnes, laitiers en équivalents lait (camembert ×10)" : "WWF · whole products in tonnes, dairy in dairy equivalents (camembert ×10)" } },
-      { at: 1600, mark: "kpi:fg1", log: { tag: "calc", text: fr ? `WWF · part végétale FG1 ${pc(R.wwf.fg1)}` : `WWF · FG1 plant share ${pc(R.wwf.fg1)}` } },
-      { at: 2200, mark: "kpi:fg2", log: { tag: "calc", text: fr ? `WWF · part végétale FG2 ${pc(R.wwf.fg2)}` : `WWF · FG2 plant share ${pc(R.wwf.fg2)}` } },
-      { at: 2800, mark: "kpi:diet", log: { tag: "calc", text: fr ? `WWF · part végétale de l'alimentation ${pc(R.wwf.diet)} · composés ${pc(R.wwf.compositeShare)} des tonnes, présentés à part` : `WWF · whole diet plant share ${pc(R.wwf.diet)} · composites ${pc(R.wwf.compositeShare)} of tonnes, reported apart` } },
-      { at: 3600, mark: "kpi:pt", log: { tag: "calc", text: fr ? `Protein Tracker · ${fmtNum(R.pt.plantT, lang)} t végétales ÷ ${fmtNum(R.pt.protT, lang)} t de protéines = ${pc(R.pt.ratio)}` : `Protein Tracker · ${fmtNum(R.pt.plantT, lang)} t plant ÷ ${fmtNum(R.pt.protT, lang)} t protein = ${pc(R.pt.ratio)}` } },
-      { at: 4400, mark: "detail", log: { tag: "calc", text: fr ? `Détails : 7 groupes d'aliments WWF · 4 groupes Protein Tracker · ${Object.keys(R.pt.bySub).length} sous-groupes core · niveau A ${pc(R.pt.levelA, 0)}` : `Breakdowns: 7 WWF food groups · 4 Protein Tracker groups · ${Object.keys(R.pt.bySub).length} core sub-groups · level A ${pc(R.pt.levelA, 0)}` } },
+      { at: 1600, mark: "kpi:fg1", log: { tag: "calc", text: `WWF · FG1 ${pc(R.wwf.fg1)}` } },
+      { at: 2200, mark: "kpi:fg2", log: { tag: "calc", text: `WWF · FG2 ${pc(R.wwf.fg2)}` } },
+      { at: 2800, mark: "kpi:diet", log: { tag: "calc", text: `WWF · ${pc(R.wwf.diet)}` } },
+      { at: 3600, mark: "kpi:pt", log: { tag: "calc", text: `Protein Tracker · ${pc(R.pt.ratio)}` } },
+      { at: 4400, mark: "detail" },
     ],
   };
 }
 
-// ------------------------------------------------------------ 6 · quality checks
-export const CHECK_COUNT = [3, 3, 2, 2, 3];
-/** Values cross-checked between sources: by barcode against Open Food Facts, by name against NEVO. */
-const byBarcode = IN_PT.filter((p) => p.res.protSrc === "declared" || p.res.protSrc === "reference").length + 1; // + the per-pack value
-const byName = IN_PT.filter((p) => p.res.protSrc === "off" || p.res.protSrc === "ciqual").length;
-export const CROSS = { a: byBarcode, b: byBarcode - 1, c: byName };
-
-export function qualityScript(lang: Lang, decisions: Decisions): Script {
-  const n = IN_PT.length;
+// ------------------------------------------------------------ 8 · final ratio
+export function finalScript(lang: Lang, decisions: Decisions): Script {
   const fr = lang === "fr";
-  const keptProt = decisions.protein === "declined";
-  const pr = P("pringles"), pz = P("pizza");
-  const lines = fr ? [
-    `Identités · végétal + animal = total sur ${n} lignes ✓`, "Identités · chaque total égale la somme de son bloc ✓", "Identités · chaque tableau couvre toutes les valeurs de sa colonne ✓",
-    "Méthode · aucun groupe d'aliments sur un composé WWF ✓", "Méthode · sous-groupes en FG1, FG2, FG3, FG5 seulement ✓", "Méthode · facteur laitier ×10 sur le fromage seulement (1 produit) ✓",
-    `Données · bilan d'énergie des valeurs déclarées · ${keptProt ? "1 valeur conservée telle que déclarée, à confirmer" : "1 valeur remplacée"} ✓`, `Données · ${n} valeurs sur ${n} portent leur source ✓`,
-    "Classeur · chaque formule recalculée hors d'Excel · tout concorde ✓", "Classeur · 8 onglets évalués dans un tableur ✓",
-    `Sources · ${CROSS.a} teneurs comparées à Open Food Facts par code-barres : ${CROSS.b} concordent, 1 valeur par paquet ${keptProt ? "conservée, à confirmer" : "déjà remplacée"} ✓`,
-    `Sources · ${CROSS.c} teneurs Open Food Facts et CIQUAL comparées à NEVO par nom : toutes dans la tolérance d'étiquetage UE ✓`,
-    `Sources · ${label(pr, lang)} : partage NEVO ${matched(pr, lang)} ${fmtPct(pr.res.plant, lang, 0)} végétal contre la liste d'ingrédients (pomme de terre, farines de riz et de maïs en tête ; lait seulement dans l'assaisonnement) → cohérent ✓`,
-  ] : [
-    `Identities · plant + animal = total on ${n} rows ✓`, "Identities · every total equals the sum of its block ✓", "Identities · every table covers every value of its column ✓",
-    "Methodology · no food group on a WWF composite ✓", "Methodology · sub-groups only in FG1, FG2, FG3, FG5 ✓", "Methodology · ×10 dairy factor on cheese only (1 product) ✓",
-    `Data · energy balance of declared values · ${keptProt ? "1 value kept as declared, to confirm" : "1 value replaced"} ✓`, `Data · ${n} of ${n} values carry their source ✓`,
-    "Workbook · every formula recomputed outside Excel · all match ✓", "Workbook · 8 tabs evaluated in a spreadsheet ✓",
-    `Sources · ${CROSS.a} protein values against Open Food Facts by barcode: ${CROSS.b} match, 1 per-pack value ${keptProt ? "kept, to confirm" : "already replaced"} ✓`,
-    `Sources · ${CROSS.c} Open Food Facts and CIQUAL values against NEVO by name: all within the EU labelling tolerance ✓`,
-    `Sources · ${label(pr, lang)}: NEVO split ${matched(pr, lang)} ${fmtPct(pr.res.plant, lang, 0)} plant against the ingredient list (potato, rice and maize flour first; milk only in the seasoning) → consistent ✓`,
-  ];
-  const ev: Event[] = [];
-  let k = 0;
-  CHECK_COUNT.forEach((c, g) => { for (let i = 0; i < c; i++, k++) ev.push({ at: 400 + k * 540, mark: `chk:${g}-${i}`, log: { tag: "check", text: lines[k] } }); });
-  ev.push({ at: 400 + (k - 1) * 540 + 300, log: { tag: "check", text: fr ? `Sources · ${label(pz, lang)} : candidats NEVO en désaccord, le partage NEVO n'est pas retenu → convention 50/50, niveau B ✓` : `Sources · ${label(pz, lang)}: NEVO candidates disagree, no NEVO split kept → 50/50 convention, level B ✓` } });
-  const end = 400 + k * 540 + 500;
-  ev.push({ at: end, mark: "sample", log: { tag: "check", text: fr ? `Échantillon de contrôle : ${n} lignes scellées pour la relecture humaine` : `Control sample: ${n} rows sealed for human review` } });
-  return { events: ev, total: end + 400 };
+  const F = finalFor(decisions);
+  const ev: Event[] = [{ at: 200, mark: "q:back", log: { tag: "scope", text: fr ? "Questionnaire de couverture reçu" : "Coverage questionnaire received" } }];
+  spread(DEPARTMENTS.length, 400, 2800, 19).forEach((at, i) => ev.push({ at, mark: `cov:${DEPARTMENTS[i]}`, log: { tag: "scope", text: `${DEPARTMENTS[i]} ${fmtPct(COVERAGE[DEPARTMENTS[i]], lang, 0)}` } }));
+  ev.push({ at: 3200, mark: "held", log: { tag: "scope", text: `${fmtPct(heldFor(decisions), lang)} ≥ 80%` } });
+  (["fg1", "fg2", "diet", "pt"] as const).forEach((k, i) => ev.push({ at: 3700 + i * 450, mark: `fin:${k}`, log: { tag: "calc", text: `${k} ${fmtPct(k === "pt" ? F.pt.ratio : F.wwf[k], lang)}` } }));
+  return { events: ev, total: 5600 };
 }
 
-// ------------------------------------------------------------ 7 · deliverables
-// the insights report first, then the workbook, the line-level file and the scope statement
-export const DELIVER_TOTAL = 20000;
-export const FILE_WINDOWS: [number, number][] = [[300, 7000], [7000, 13200], [13200, 16200], [16200, 19600]];
+// ------------------------------------------------------------ 9 · deliverables
+// the workbook checks first, then the insights report, the workbook, the scope adjustment, the line-level file and the scope statement
+export const DELIVER_CHECKS = 4;
+export const DELIVER_TOTAL = 22000;
+export const FILE_WINDOWS: [number, number][] = [[2400, 8200], [8200, 13600], [13600, 16200], [16200, 18800], [18800, 21600]];
 export function deliverScript(lang: Lang, decisions: Decisions): Script {
   const fr = lang === "fr";
   const R = resultsFor(decisions);
   const f = fmtNum(built.formulas, lang, 0);
-  const name = fr ? ["Rapport d'analyse", "Classeur", "Fichier ligne à ligne", "Déclaration de périmètre"] : ["Insights report", "Workbook", "Line-level file", "Scope statement"];
+  const name = fr ? ["Rapport d'analyse", "Classeur", "Ajustement au périmètre", "Fichier ligne à ligne", "Déclaration de périmètre"] : ["Insights report", "Workbook", "Scope adjustment", "Line-level file", "Scope statement"];
   const steps: string[][] = fr ? [
-    [`page 1/5 · couverture, les ratios en un coup d'œil`, `page 2/5 · le périmètre : ${IN_PT.length} produits, ${fmtNum(R.massT, lang, 0)} t`, "page 3/5 · WWF par groupe d'aliments", "page 4/5 · Protein Tracker par groupe et par sous-groupe", "page 5/5 · les leviers : 3 scénarios recalculés"],
-    ["onglets Welcome, Protein Tracker, WWF, By category", "onglets By department, By brand, By product, Data", `${f} formules écrites · une seule saisie : les volumes`, "recalcul dans un tableur : aucune cellule en erreur, ratios conformes"],
+    [`couverture, les ratios en un coup d'œil`, `le périmètre : ${IN_PT.length} produits, ${fmtNum(R.massT, lang, 0)} t`, "WWF par groupe d'aliments", "Protein Tracker par groupe et par sous-groupe", "du ratio provisoire au ratio final", "les leviers : 3 scénarios recalculés"],
+    ["onglets Welcome, Protein Tracker, WWF, By category", "onglets By department, By brand, By product, Data", `${f} formules écrites · une seule saisie : les volumes`],
+    ["couverture par rayon, en saisie", "ratios provisoire et final côte à côte"],
     [`${N} lignes · 30 colonnes, celles de l'onglet Data`, "source de chaque valeur écrite"],
     ["périmètre couvert · approche produit par produit", "données utilisées · hypothèses de volumes"],
   ] : [
-    ["page 1/5 · cover, the ratios at a glance", `page 2/5 · the scope: ${IN_PT.length} products, ${fmtNum(R.massT, lang, 0)} t`, "page 3/5 · WWF by food group", "page 4/5 · Protein Tracker by group and sub-group", "page 5/5 · the levers: 3 scenarios recalculated"],
-    ["tabs Welcome, Protein Tracker, WWF, By category", "tabs By department, By brand, By product, Data", `${f} formulas written · one input: volumes`, "recalculated in a spreadsheet: no error cell, ratios match"],
+    ["cover, the ratios at a glance", `the scope: ${IN_PT.length} products, ${fmtNum(R.massT, lang, 0)} t`, "WWF by food group", "Protein Tracker by group and sub-group", "from the provisional to the final ratio", "the levers: 3 scenarios recalculated"],
+    ["tabs Welcome, Protein Tracker, WWF, By category", "tabs By department, By brand, By product, Data", `${f} formulas written · one input: volumes`],
+    ["coverage by department, as input", "provisional and final ratios side by side"],
     [`${N} rows · 30 columns, those of the Data tab`, "source of every value written"],
     ["scope covered · product-level approach", "data used · volume assumptions"],
   ];
-  const done = fr
-    ? ["5 pages ✓", "8 onglets, piloté par formules ✓", `${N} lignes ✓`, "1 page ✓"]
-    : ["5 pages ✓", "8 tabs, formula-driven ✓", `${N} rows ✓`, "1 page ✓"];
-  return {
-    total: DELIVER_TOTAL,
-    events: FILE_WINDOWS.flatMap(([a, b], i) => [
-      { at: a, log: { tag: "out", text: `${name[i]} · ${fr ? "en cours" : "building"}…` } },
-      ...spread(steps[i].length, a + 400, b - 700, 31 + i).map((at, j) => ({ at, log: { tag: "out", text: `${name[i]} · ${steps[i][j]}` } })),
-      { at: b - 100, mark: `file:${i}`, log: { tag: "out", text: `${name[i]} · ${done[i]}` } },
-    ]),
-  };
+  const ev: Event[] = [];
+  for (let i = 0; i < DELIVER_CHECKS; i++) ev.push({ at: 300 + i * 450, mark: `chk:deliver-${i}` });
+  FILE_WINDOWS.forEach(([a, b], i) => {
+    ev.push({ at: a, log: { tag: "out", text: `${name[i]} · ${fr ? "en cours" : "building"}…` } });
+    spread(steps[i].length, a + 400, b - 700, 31 + i).forEach((at, j) => ev.push({ at, log: { tag: "out", text: `${name[i]} · ${steps[i][j]}` } }));
+    ev.push({ at: b - 100, mark: `file:${i}` });
+  });
+  ev.push({ at: DELIVER_TOTAL - 200, mark: "refdb" });
+  return { total: DELIVER_TOTAL, events: ev };
 }

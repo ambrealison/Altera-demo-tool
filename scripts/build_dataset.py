@@ -129,22 +129,57 @@ ENGINE = {
     "almonds": ("model", 0.97, W("whole", "FG1", "nuts", "plant"), "plant_core", "off", 26.0, "one_side", 1, None),
     "soy_drink": ("reference", 1, W("whole", "FG2", "dairy_alternatives", "plant"), "plant_core", "declared", None, "one_side", 1, None),
     "oat_drink": ("model", 0.95, W("whole", "FG2", "dairy_alternatives", "plant"), "plant_core", "declared", None, "one_side", 1, None),
-    "peas": ("model", 0.93, W("whole", "FG1", "pulses", "plant"), "plant_core", "ciqual", 5.0, "one_side", 1, "Petits pois, appertisés, égouttés"),
+    "peas": ("model", 0.71, W("whole", "FG1", "pulses", "plant"), "plant_core", "nevo", 5.6, "one_side", 1, "Doperwten zeer fijn/extra fijn blik/glas"),
     "passata": ("model", 0.96, W("whole", "FG4", None, "plant"), "plant_non_core", "declared", None, "one_side", 1, None),
-    "spaghetti": ("reference", 1, W("whole", "FG5", "refined_grain", "plant"), "plant_non_core", "off", 13.0, "one_side", 1, None),
+    "spaghetti": ("reference", 1, W("whole", "FG5", "refined_grain", "plant"), "plant_non_core", "ciqual", 12.0, "one_side", 1, "Pâtes sèches, standard, crues"),
     "bread": ("model", 0.94, W("whole", "FG5", "refined_grain", "plant"), "plant_non_core", "declared", None, "one_side", 1, None),
     "oats": ("model", 0.95, W("whole", "FG5", "whole_grain", "plant"), "plant_non_core", "declared", None, "one_side", 1, None),
-    "mash": ("model", 0.89, W("whole", "FG6", None, "plant"), "plant_non_core", "ciqual", 8.3, "one_side", 1, "Purée de pomme de terre, flocons déshydratés"),
-    "pringles": ("model", 0.93, W("whole", "FG7", None, "animal"), "composite", "off", 6.0, "nevo", 0.92, "Chips, gearomatiseerd"),
+    "mash": ("model", 0.89, W("whole", "FG6", None, "plant"), "plant_non_core", "nevo", 7.9, "one_side", 1, "Aardappelpureepoeder z melkpoeder z vet"),
+    "pringles": ("model", 0.93, W("whole", "FG7", None, "animal"), "composite", "off", 6.0, "convention", 0.5, "Chips paprika ea smaken"),
     "nutella": ("reference", 1, W("whole", "FG7", None, "animal"), "composite", "declared", None, "ingredients", 0.56, None),
     "lays": ("model", 0.97, W("whole", "FG7", None, "plant"), "plant_non_core", "declared", None, "one_side", 1, None),
     "lasagne": ("model", 0.95, W("composite", cat="meat_based"), "animal_core", "declared", None, "group", 0, None),
-    "pizza": ("model", 0.88, W("composite", cat="vegetarian"), "composite", "off", 11.8, "convention", 0.5, None),
+    "pizza": ("model", 0.88, W("composite", cat="vegetarian"), "composite", "off", 11.8, "ingredients", 0.45, None),
     "cola": ("reference", 1, None, "plant_non_core", "declared", None, "zero", 1, None),
     "beer": ("reference", 1, None, "plant_non_core", "declared", None, "zero", 1, None),
 }
 EXCL = {"cola": "beverage", "beer": "alcohol", "lotus": "non_food"}
 DAIRY = {"camembert": 10}
+# The databases step, before any classification. Open Food Facts is read by barcode for every food product
+# (the reader confirms it is the product sold) and adds what the file leaves empty; a declared protein is
+# held against it. NEVO and CIQUAL (the French national table) are read by name only where Open Food Facts
+# has no figure or contradicts the declared value. Real foods and contents of NEVO 2025 and CIQUAL 2025.
+# The ingredient lists Open Food Facts adds where the file has none (its French text, and an English one).
+OFF_ING_EN = {
+    "beef_mince": "100% minced beef", "chicken": "Chicken fillet", "tuna": "Tuna, water, salt.", "eggs": "Eggs",
+    "camembert": "MILK (origin France), lactic and ripening cultures, salt", "milk": "Milk 1.2% fat (origin France), lactase, vitamin D.",
+    "butter": "Butter", "oil": "100% sunflower oil", "almonds": "Roasted almonds", "peas": "Peas, water, sugar, salt. These peas are grown in France.",
+    "oats": "Wholegrain oat flakes",
+    "mash": "Potato 99%, emulsifier: mono- and diglycerides of fatty acids (plant origin); turmeric, antioxidant: rosemary extracts. May contain: MILK",
+    "pizza": "WHEAT flour 32.8%, water, EMMENTAL (MILK) 7.8%, EDAM (MILK) 7.8%, MOZZARELLA (MILK) 7.3%, tomato purée, goat's cheese sauce (goat's CHEESE (MILK) 2.5%, water), WHEAT gluten, yeast, raising agents: potassium tartrate, sodium carbonates; sunflower oil, sugar, extra virgin olive oil, dried sourdough (WHEAT), modified potato starch, salt, garlic pulp, spices and herbs, durum WHEAT flour, WHEAT semolina, flour treatment agents: alpha-amylase, xylanase.",
+}
+# where a reader goes to the composition tables: [food name, protein g/100 g]
+TABLES = {
+    "peas": {"nevo": ["Doperwten zeer fijn/extra fijn blik/glas", 5.6], "ciqual": ["Petits pois, appertisés, égouttés", 4.87]},   # agree: NEVO's figure
+    "mash": {"nevo": ["Aardappelpureepoeder z melkpoeder z vet", 7.9]},                                                        # CIQUAL has only reconstituted purées
+    "spaghetti": {"off": 13.0, "ciqual": ["Pâtes sèches, standard, crues", 12.0]},                                            # both against the declared 65 g: CIQUAL's figure
+    "pringles": {"nevo": ["Chips paprika ea smaken", 6.3]},                                                                      # all plant, the list has milk: ratio refused
+}
+# The model's first answer, before the expert review corrected it (the classification above is the validated one)
+FIRST = {"peas": {"wwf": W("whole", "FG4", None, "plant"), "pt": "plant_non_core", "conf": 0.71}}
+# The expert review: the improvement sample (why each product is in it), then products drawn at random for accuracy
+REVIEW = {
+    "improvement": [["milk", ["ratio_check", "best_seller"]], ["eggs", ["ratio_check"]], ["chicken", ["ratio_check"]], ["beef_mince", ["ratio_check"]],
+                    ["spaghetti", ["best_seller"]], ["soy_drink", ["best_seller"]], ["pringles", ["best_seller"]], ["nutella", ["best_seller"]],
+                    ["lasagne", ["hard_case"]], ["pizza", ["hard_case"]], ["peas", ["hard_case"]]],
+    "corrected": ["peas"],
+    "lookalikes": ["lentils"],
+    "accuracy": ["tuna", "camembert", "yogurt", "lentils", "oat_drink", "bread", "oats", "lays"],
+}
+# The coverage questionnaire: the share of each department's sales the file holds (counters and in-store bakery are not in it)
+COVERAGE = {"Butchery": 0.70, "Poultry": 0.90, "Deli": 0.75, "Grocery": 0.98, "Dairy": 0.97, "Cheese": 0.80, "Plant-based": 1.0,
+            "Bakery": 0.60, "Breakfast": 0.98, "Snacks": 0.97, "Ready meals": 0.92, "Frozen": 0.95, "Drinks": 0.95, "Beer & wine": 0.93}
+
 # what the retailer's file leaves empty, on purpose
 NO_INGREDIENTS = {"beef_mince", "chicken", "tuna", "eggs", "camembert", "milk", "butter", "oil", "almonds", "peas", "oats", "mash", "pizza", "lotus"}
 WRONG_PROTEIN = {"spaghetti": 65.0}          # a per-pack figure typed as per 100 g (13 g × 500 g)
@@ -198,15 +233,23 @@ for i, (key, till, name, brand, dept, seg, weight, units) in enumerate(ROWS):
         if key in EXCL: res["excl"] = EXCL[key]
         if matched: res["matched"] = matched
         if key in PT_SUB: res["ptSub"] = PT_SUB[key]
+        if key in FIRST: res["first"] = FIRST[key]
+        added = (["ingredients"] if key in OFF_ING_EN else []) + (["weight"] if key in MISSING_WEIGHT else []) + (["protein"] if src in ("reference", "off", "nevo") else [])
+        res["enrich"] = {"off": "no_figure" if s["protein"] is None else "found", "added": added}
+        if key in TABLES: res["tables"] = TABLES[key]
     if key in WRONG_INGREDIENTS:
         other = WRONG_INGREDIENTS[key]
         anomalies.append({"id": "ingredients", "row": i, "from": ING_EN[other], "to": ING_EN[key],
                           "fromFr": (SNAP[other]["ingredients"] or "").replace("_", ""), "toFr": ing_fr, "declined": DECLINED["ingredients"]})
         ing_fr = (SNAP[other]["ingredients"] or "").replace("_", "")
     if key in MISSING_WEIGHT: anomalies.append({"id": "weight", "row": i, "from": "", "to": fmt(weight), "declined": DECLINED["weight"]})
-    if key in WRONG_PROTEIN: anomalies.append({"id": "protein", "row": i, "from": fmt(WRONG_PROTEIN[key]), "to": fmt(s["protein"]), "declined": DECLINED["protein"]})
+    if key in WRONG_PROTEIN: anomalies.append({"id": "protein", "row": i, "from": fmt(WRONG_PROTEIN[key]), "to": fmt(eng[5]), "off": fmt(s["protein"]), "declined": DECLINED["protein"]})
     assert bool(raw["ingredients"]) == bool(ing_fr), key
-    products.append({"key": key, "raw": raw, "fr": {"till_label": till, "product_name": name, "ingredients": ing_fr}, "res": res})
+    product = {"key": key, "raw": raw, "fr": {"till_label": till, "product_name": name, "ingredients": ing_fr}, "res": res}
+    if key in OFF_ING_EN:
+        assert not raw["ingredients"], key
+        product["added"] = {"en": OFF_ING_EN[key], "fr": s["ingredients"].replace("_", "").replace("mono - et", "mono- et").strip().rstrip(",")}
+    products.append(product)
 
 # the energy check must pass on every declared value except the planted one
 for p in products:
@@ -259,7 +302,7 @@ out_csv = demo / "harbour_market_catalogue.csv"
 out_json = ROOT / "src" / "data" / "catalogue.json"
 out_json.parent.mkdir(parents=True, exist_ok=True)
 out_json.write_text(json.dumps({"columns": cols, "fr": {"columns": [COLS_FR[c] for c in cols], "segments": SEG_FR, "departments": DEPT_FR},
-                                "products": products, "anomalies": anomalies}, ensure_ascii=False, indent=1))
+                                "products": products, "anomalies": anomalies, "review": REVIEW, "coverage": COVERAGE}, ensure_ascii=False, indent=1))
 
 # a first look at the ratios, to check the story holds
 tot = pl = 0
@@ -270,3 +313,13 @@ for p in products:
     t = kg * r["prot"] / 100; tot += t; pl += t * r["plant"]
 print(f"  {len(products)} rows, {len(anomalies)} anomalies · protein {tot/1000:.1f} t · PT plant share {pl/tot:.1%}")
 print(f"  -> {out_csv.relative_to(ROOT)}, public/demo/catalogue_harbour_market.csv, {out_json.relative_to(ROOT)}")
+
+# the coverage questionnaire: the file must hold at least 80 % of the food sales, by weight
+mass = {d: 0.0 for d in COVERAGE}
+for p in products:
+    r = p["res"]
+    if r["inPt"]: mass[p["raw"]["department"]] += int(p["raw"]["units_sold_12m"]) * r["weightKg"]
+assert set(mass) == {p["raw"]["department"] for p in products if p["res"]["inPt"]}
+held = sum(mass.values()) / sum(m / COVERAGE[d] for d, m in mass.items())
+assert held >= 0.8, held
+print(f"  coverage questionnaire: the file holds {held:.1%} of the food sales")

@@ -123,7 +123,17 @@
     "plant": 0,
     "split": "one_side",
     "level": "A",
-    "ptSub": "red_meat"
+    "ptSub": "red_meat",
+    "enrich": {
+     "off": "found",
+     "added": [
+      "ingredients"
+     ]
+    }
+   },
+   "added": {
+    "en": "100% minced beef",
+    "fr": "100% viande hachée de bœuf"
    }
   },
   {
@@ -170,7 +180,17 @@
     "plant": 0,
     "split": "one_side",
     "level": "A",
-    "ptSub": "poultry"
+    "ptSub": "poultry",
+    "enrich": {
+     "off": "found",
+     "added": [
+      "ingredients"
+     ]
+    }
+   },
+   "added": {
+    "en": "Chicken fillet",
+    "fr": "Filet de poulet"
    }
   },
   {
@@ -217,7 +237,13 @@
     "plant": 0,
     "split": "one_side",
     "level": "A",
-    "ptSub": "red_meat"
+    "ptSub": "red_meat",
+    "enrich": {
+     "off": "found",
+     "added": [
+      "protein"
+     ]
+    }
    }
   },
   {
@@ -264,7 +290,17 @@
     "plant": 0,
     "split": "one_side",
     "level": "A",
-    "ptSub": "fish_seafood"
+    "ptSub": "fish_seafood",
+    "enrich": {
+     "off": "found",
+     "added": [
+      "ingredients"
+     ]
+    }
+   },
+   "added": {
+    "en": "Tuna, water, salt.",
+    "fr": "Thon, eau, sel."
    }
   },
   {
@@ -311,7 +347,18 @@
     "plant": 0,
     "split": "one_side",
     "level": "A",
-    "ptSub": "eggs"
+    "ptSub": "eggs",
+    "enrich": {
+     "off": "found",
+     "added": [
+      "ingredients",
+      "protein"
+     ]
+    }
+   },
+   "added": {
+    "en": "Eggs",
+    "fr": "Œufs"
    }
   },
   {
@@ -358,7 +405,17 @@
     "plant": 0,
     "split": "one_side",
     "level": "A",
-    "ptSub": "cheese"
+    "ptSub": "cheese",
+    "enrich": {
+     "off": "found",
+     "added": [
+      "ingredients"
+     ]
+    }
+   },
+   "added": {
+    "en": "MILK (origin France), lactic and ripening cultures, salt",
+    "fr": "LAIT (origine France), ferments lactiques et d'affinage, sel"
    }
   },
   {
@@ -405,7 +462,11 @@
     "plant": 0,
     "split": "one_side",
     "level": "A",
-    "ptSub": "milk_yoghurts"
+    "ptSub": "milk_yoghurts",
+    "enrich": {
+     "off": "found",
+     "added": []
+    }
    }
   },
   {
@@ -452,7 +513,17 @@
     "plant": 0,
     "split": "one_side",
     "level": "A",
-    "ptSub": "milk_yoghurts"
+    "ptSub": "milk_yoghurts",
+    "enrich": {
+     "off": "found",
+     "added": [
+      "ingredients"
+     ]
+    }
+   },
+   "added": {
+    "en": "Milk 1.2% fat (origin France), lactase, vitamin D.",
+    "fr": "Lait à 1,2% de matière grasse (Origine France), lactase, vitamine D."
    }
   },
   {
@@ -499,7 +570,17 @@
     "plant": 0,
     "split": "one_side",
     "level": "A",
-    "ptSub": "other_animal"
+    "ptSub": "other_animal",
+    "enrich": {
+     "off": "found",
+     "added": [
+      "ingredients"
+     ]
+    }
+   },
+   "added": {
+    "en": "Butter",
+    "fr": "Beurre"
    }
   },
   {
@@ -545,7 +626,17 @@
     "protSrc": "declared",
     "plant": 1,
     "split": "zero",
-    "level": null
+    "level": null,
+    "enrich": {
+     "off": "found",
+     "added": [
+      "ingredients"
+     ]
+    }
+   },
+   "added": {
+    "en": "100% sunflower oil",
+    "fr": "100% huile de tournesol"
    }
   },
   {
@@ -592,7 +683,13 @@
     "plant": 1,
     "split": "one_side",
     "level": "A",
-    "ptSub": "beans_pulses"
+    "ptSub": "beans_pulses",
+    "enrich": {
+     "off": "found",
+     "added": [
+      "protein"
+     ]
+    }
    }
   },
   {
@@ -639,7 +736,11 @@
     "plant": 1,
     "split": "one_side",
     "level": "A",
-    "ptSub": "plant_alternatives"
+    "ptSub": "plant_alternatives",
+    "enrich": {
+     "off": "found",
+     "added": []
+    }
    }
   },
   {
@@ -686,7 +787,13 @@
     "plant": 1,
     "split": "one_side",
     "level": "A",
-    "ptSub": "plant_alternatives"
+    "ptSub": "plant_alternatives",
+    "enrich": {
+     "off": "found",
+     "added": [
+      "protein"
+     ]
+    }
    }
   },
   {
@@ -733,7 +840,18 @@
     "plant": 1,
     "split": "one_side",
     "level": "A",
-    "ptSub": "nuts_seeds"
+    "ptSub": "nuts_seeds",
+    "enrich": {
+     "off": "found",
+     "added": [
+      "ingredients",
+      "protein"
+     ]
+    }
+   },
+   "added": {
+    "en": "Roasted almonds",
+    "fr": "amandes grillées"
    }
   },
   {
@@ -780,7 +898,11 @@
     "plant": 1,
     "split": "one_side",
     "level": "A",
-    "ptSub": "plant_alternatives"
+    "ptSub": "plant_alternatives",
+    "enrich": {
+     "off": "found",
+     "added": []
+    }
    }
   },
   {
@@ -827,7 +949,11 @@
     "plant": 1,
     "split": "one_side",
     "level": "A",
-    "ptSub": "plant_alternatives"
+    "ptSub": "plant_alternatives",
+    "enrich": {
+     "off": "found",
+     "added": []
+    }
    }
   },
   {
@@ -859,7 +985,7 @@
     "weightKg": 0.28,
     "weightSrc": "declared",
     "route": "model",
-    "conf": 0.93,
+    "conf": 0.71,
     "wwf": {
      "struct": "whole",
      "fg": "FG1",
@@ -869,13 +995,45 @@
     },
     "dairy": 1,
     "pt": "plant_core",
-    "prot": 5.0,
-    "protSrc": "ciqual",
+    "prot": 5.6,
+    "protSrc": "nevo",
     "plant": 1,
     "split": "one_side",
     "level": "A",
-    "matched": "Petits pois, appertisés, égouttés",
-    "ptSub": "beans_pulses"
+    "matched": "Doperwten zeer fijn/extra fijn blik/glas",
+    "ptSub": "beans_pulses",
+    "first": {
+     "wwf": {
+      "struct": "whole",
+      "fg": "FG4",
+      "sub": null,
+      "origin": "plant",
+      "cat": null
+     },
+     "pt": "plant_non_core",
+     "conf": 0.71
+    },
+    "enrich": {
+     "off": "no_figure",
+     "added": [
+      "ingredients",
+      "protein"
+     ]
+    },
+    "tables": {
+     "nevo": [
+      "Doperwten zeer fijn/extra fijn blik/glas",
+      5.6
+     ],
+     "ciqual": [
+      "Petits pois, appertisés, égouttés",
+      4.87
+     ]
+    }
+   },
+   "added": {
+    "en": "Peas, water, sugar, salt. These peas are grown in France.",
+    "fr": "Petits pois, eau, sucre, sel. Ces petits pois sont cultivés en France."
    }
   },
   {
@@ -921,7 +1079,11 @@
     "protSrc": "declared",
     "plant": 1,
     "split": "one_side",
-    "level": "A"
+    "level": "A",
+    "enrich": {
+     "off": "found",
+     "added": []
+    }
    }
   },
   {
@@ -963,11 +1125,23 @@
     },
     "dairy": 1,
     "pt": "plant_non_core",
-    "prot": 13.0,
-    "protSrc": "off",
+    "prot": 12.0,
+    "protSrc": "ciqual",
     "plant": 1,
     "split": "one_side",
-    "level": "A"
+    "level": "A",
+    "matched": "Pâtes sèches, standard, crues",
+    "enrich": {
+     "off": "found",
+     "added": []
+    },
+    "tables": {
+     "off": 13.0,
+     "ciqual": [
+      "Pâtes sèches, standard, crues",
+      12.0
+     ]
+    }
    }
   },
   {
@@ -1013,7 +1187,11 @@
     "protSrc": "declared",
     "plant": 1,
     "split": "one_side",
-    "level": "A"
+    "level": "A",
+    "enrich": {
+     "off": "found",
+     "added": []
+    }
    }
   },
   {
@@ -1059,7 +1237,17 @@
     "protSrc": "declared",
     "plant": 1,
     "split": "one_side",
-    "level": "A"
+    "level": "A",
+    "enrich": {
+     "off": "found",
+     "added": [
+      "ingredients"
+     ]
+    }
+   },
+   "added": {
+    "en": "Wholegrain oat flakes",
+    "fr": "Flocons d'avoine complète"
    }
   },
   {
@@ -1101,12 +1289,29 @@
     },
     "dairy": 1,
     "pt": "plant_non_core",
-    "prot": 8.3,
-    "protSrc": "ciqual",
+    "prot": 7.9,
+    "protSrc": "nevo",
     "plant": 1,
     "split": "one_side",
     "level": "A",
-    "matched": "Purée de pomme de terre, flocons déshydratés"
+    "matched": "Aardappelpureepoeder z melkpoeder z vet",
+    "enrich": {
+     "off": "no_figure",
+     "added": [
+      "ingredients",
+      "protein"
+     ]
+    },
+    "tables": {
+     "nevo": [
+      "Aardappelpureepoeder z melkpoeder z vet",
+      7.9
+     ]
+    }
+   },
+   "added": {
+    "en": "Potato 99%, emulsifier: mono- and diglycerides of fatty acids (plant origin); turmeric, antioxidant: rosemary extracts. May contain: MILK",
+    "fr": "Pomme de terre 99%, émulsifiant : mono- et diglycérides d'acides gras (origine végétale) ; curcuma, antioxydant : extraits de romarin. Peut contenir : LAIT"
    }
   },
   {
@@ -1150,10 +1355,23 @@
     "pt": "composite",
     "prot": 6.0,
     "protSrc": "off",
-    "plant": 0.92,
-    "split": "nevo",
-    "level": "A",
-    "matched": "Chips, gearomatiseerd"
+    "plant": 0.5,
+    "split": "convention",
+    "level": "B",
+    "matched": "Chips paprika ea smaken",
+    "enrich": {
+     "off": "found",
+     "added": [
+      "weight",
+      "protein"
+     ]
+    },
+    "tables": {
+     "nevo": [
+      "Chips paprika ea smaken",
+      6.3
+     ]
+    }
    }
   },
   {
@@ -1199,7 +1417,11 @@
     "protSrc": "declared",
     "plant": 0.56,
     "split": "ingredients",
-    "level": "A"
+    "level": "A",
+    "enrich": {
+     "off": "found",
+     "added": []
+    }
    }
   },
   {
@@ -1245,7 +1467,11 @@
     "protSrc": "declared",
     "plant": 1,
     "split": "one_side",
-    "level": "A"
+    "level": "A",
+    "enrich": {
+     "off": "found",
+     "added": []
+    }
    }
   },
   {
@@ -1292,7 +1518,11 @@
     "plant": 0,
     "split": "group",
     "level": "A",
-    "ptSub": "other_animal"
+    "ptSub": "other_animal",
+    "enrich": {
+     "off": "found",
+     "added": []
+    }
    }
   },
   {
@@ -1336,9 +1566,20 @@
     "pt": "composite",
     "prot": 11.8,
     "protSrc": "off",
-    "plant": 0.5,
-    "split": "convention",
-    "level": "B"
+    "plant": 0.45,
+    "split": "ingredients",
+    "level": "A",
+    "enrich": {
+     "off": "found",
+     "added": [
+      "ingredients",
+      "protein"
+     ]
+    }
+   },
+   "added": {
+    "en": "WHEAT flour 32.8%, water, EMMENTAL (MILK) 7.8%, EDAM (MILK) 7.8%, MOZZARELLA (MILK) 7.3%, tomato purée, goat's cheese sauce (goat's CHEESE (MILK) 2.5%, water), WHEAT gluten, yeast, raising agents: potassium tartrate, sodium carbonates; sunflower oil, sugar, extra virgin olive oil, dried sourdough (WHEAT), modified potato starch, salt, garlic pulp, spices and herbs, durum WHEAT flour, WHEAT semolina, flour treatment agents: alpha-amylase, xylanase.",
+    "fr": "Farine de BLE 32,8%, eau, EMMENTAL (LAIT) 7,8%, EDAM (LAIT) 7,8%, MOZZARELLA (LAIT) 7,3%, purée de tomates, sauce au chèvre (FROMAGE de chèvre (LAIT) 2,5%, eau), gluten de BLE, levure, poudres à lever : tartrate de potassium, carbonates de sodium ; huile de tournesol, sucre, huile d'olive vierge extra, levain déshydraté (BLE), amidon modifié de pomme de terre, sel, pulpe d'ail, épices et plantes aromatiques, farine de BLE dur, semoule de BLE, agents de traitement de la farine : alpha-amylase, xylanase."
    }
   },
   {
@@ -1379,7 +1620,11 @@
     "plant": 1,
     "split": "zero",
     "level": null,
-    "excl": "beverage"
+    "excl": "beverage",
+    "enrich": {
+     "off": "found",
+     "added": []
+    }
    }
   },
   {
@@ -1420,7 +1665,11 @@
     "plant": 1,
     "split": "zero",
     "level": null,
-    "excl": "alcohol"
+    "excl": "alcohol",
+    "enrich": {
+     "off": "found",
+     "added": []
+    }
    }
   },
   {
@@ -1470,7 +1719,8 @@
    "id": "protein",
    "row": 18,
    "from": "65",
-   "to": "13",
+   "to": "12",
+   "off": "13",
    "declined": {
     "prot": 65.0,
     "protSrc": "declared"
@@ -1497,5 +1747,108 @@
     "plant": 1.0
    }
   }
- ]
+ ],
+ "review": {
+  "improvement": [
+   [
+    "milk",
+    [
+     "ratio_check",
+     "best_seller"
+    ]
+   ],
+   [
+    "eggs",
+    [
+     "ratio_check"
+    ]
+   ],
+   [
+    "chicken",
+    [
+     "ratio_check"
+    ]
+   ],
+   [
+    "beef_mince",
+    [
+     "ratio_check"
+    ]
+   ],
+   [
+    "spaghetti",
+    [
+     "best_seller"
+    ]
+   ],
+   [
+    "soy_drink",
+    [
+     "best_seller"
+    ]
+   ],
+   [
+    "pringles",
+    [
+     "best_seller"
+    ]
+   ],
+   [
+    "nutella",
+    [
+     "best_seller"
+    ]
+   ],
+   [
+    "lasagne",
+    [
+     "hard_case"
+    ]
+   ],
+   [
+    "pizza",
+    [
+     "hard_case"
+    ]
+   ],
+   [
+    "peas",
+    [
+     "hard_case"
+    ]
+   ]
+  ],
+  "corrected": [
+   "peas"
+  ],
+  "lookalikes": [
+   "lentils"
+  ],
+  "accuracy": [
+   "tuna",
+   "camembert",
+   "yogurt",
+   "lentils",
+   "oat_drink",
+   "bread",
+   "oats",
+   "lays"
+  ]
+ },
+ "coverage": {
+  "Butchery": 0.7,
+  "Poultry": 0.9,
+  "Deli": 0.75,
+  "Grocery": 0.98,
+  "Dairy": 0.97,
+  "Cheese": 0.8,
+  "Plant-based": 1.0,
+  "Bakery": 0.6,
+  "Breakfast": 0.98,
+  "Snacks": 0.97,
+  "Ready meals": 0.92,
+  "Frozen": 0.95,
+  "Drinks": 0.95,
+  "Beer & wine": 0.93
+ }
 }

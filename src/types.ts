@@ -47,10 +47,20 @@ export interface Result {
   plant: number;
   split: SplitMethod;
   level: "A" | "B" | null;
+  /** The databases step: Open Food Facts by barcode (found, or found without a protein figure) and what was added. */
+  enrich?: { off: "found" | "no_figure"; added: ("ingredients" | "weight" | "protein")[] };
+  /** The composition tables a reader went to: [food name, protein g/100 g]; off: the Open Food Facts figure. */
+  tables?: { nevo?: [string, number]; ciqual?: [string, number]; off?: number };
+  /** The model's first answer, before the expert review corrected it. */
+  first?: { wwf: Result["wwf"]; pt: PtClass; conf: number };
 }
 
 /** raw is the row of the English demo file; fr holds the texts of the French one. */
-export interface Product { raw: RawRow; fr: { till_label: string; product_name: string; ingredients: string }; res: Result }
+/** added: the ingredient list Open Food Facts gives where the file has none, in English and French. */
+export interface Product { raw: RawRow; fr: { till_label: string; product_name: string; ingredients: string }; res: Result; added?: { en: string; fr: string } }
+
+export type Pick = "ratio_check" | "best_seller" | "hard_case" | "random";
+export interface Review { improvement: [string, Pick[]][]; corrected: string[]; lookalikes: string[]; accuracy: string[] }
 
 export type AnomalyId = "ingredients" | "weight" | "protein";
 export interface Anomaly {
@@ -62,6 +72,8 @@ export interface Anomaly {
   /** The same values in the French file, where they differ. */
   fromFr?: string;
   toFr?: string;
+  /** The protein anomaly: Open Food Facts' figure, which CIQUAL's agrees with. */
+  off?: string;
   /** What the result becomes when the presenter declines the correction: the value as received is kept. */
   declined: Partial<Result>;
 }

@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import type { Decisions, Lang } from "./types";
 import { T, dept } from "./i18n";
-import { ANOMALIES, PRODUCTS, fmtInt, fmtNum, fmtPct, ingredients, productName, productsFor, tillLabel } from "./data";
+import { ANOMALIES, PRODUCTS, fmtInt, fmtNum, fmtPct, ingredients, ingredientsUsed, productName, productsFor, tillLabel } from "./data";
 import { wwfText } from "./engine";
 
-export type View = "raw" | "checks" | "classify" | "match";
+export type View = "raw" | "checks" | "enrich" | "classify" | "split";
 
 interface Props {
   view: View;
@@ -12,6 +12,8 @@ interface Props {
   marks: Set<string>;
   busy: boolean;
   decisions: Decisions;
+  /** The expert review is done: the classification shows the validated answers. */
+  reviewed?: boolean;
 }
 
 const anomalyOf = (row: number) => ANOMALIES.find((a) => a.row === row);
@@ -19,29 +21,31 @@ const Wait = ({ busy }: { busy: boolean }) => (busy ? <span className="dots"><i 
 const short = (s: string, n = 26) => (s.length > n ? `${s.slice(0, n).trimEnd()}…` : s);
 
 /** The catalogue, row by row, showing what the engine has found so far. */
-export function RowsTable({ view, lang, marks, busy, decisions }: Props) {
+export function RowsTable({ view, lang, marks, busy, decisions, reviewed }: Props) {
   const L = T[lang];
   const C = L.cols;
   const empty = <td className="empty">{L.emptyCell}</td>;
   const v = (s: string, render?: (s: string) => ReactNode) => (s === "" ? empty : <td>{render ? render(s) : s}</td>);
-  const scoped = marks.has("scope");
+  const scoped = marks.has("scope") || view !== "checks";
   const dec = (x: string) => (lang === "fr" ? x.replace(".", ",") : x);
   const products = productsFor(decisions);
   const done = <span className="chip ok">✓</span>;
   const keptChip = <span className="chip warn">{lang === "fr" ? "conservé" : "kept"}</span>;
+  const outRow = (i: number, name: ReactNode, span: number) => <tr key={i} className="out">{name}<td colSpan={span}>{L.outScope} · {lang === "fr" ? "non-alimentaire" : "non-food"}</td></tr>;
 
   const head: Record<View, string[]> = {
     raw: [C.ean, C.product, C.brand, C.dept, C.weight, "kcal", C.prot, C.units, C.ingr],
     checks: [C.ean, C.product, C.ingr, C.weight, C.units, ""],
-    classify: [C.product, C.route, C.wwf, C.pt, C.conf],
-    match: [C.product, C.prot, C.psrc, C.split, C.level],
+    enrich: [C.product, C.off, C.added, C.prot, C.psrc],
+    classify: [C.product, C.route, C.wwf, C.pt, C.sub, C.conf],
+    split: [C.product, C.prot, C.split, C.level],
   };
 
   const row = (p: (typeof PRODUCTS)[number], i: number) => {
     const r = p.raw, s = products[i].res;
     const a = anomalyOf(i);
     const d = a ? decisions[a.id] : undefined;
-    const flagged = a && !d && marks.has(`anom:${a.id}`) && ((view === "checks" && a.id !== "protein") || (view === "match" && a.id === "protein"));
+    const flagged = view === "enrich" && a && !d && marks.has(`anom:${a.id}`);
     const out = scoped && !s.inPt;
     const cls = [out ? "out" : "", flagged ? "flag" : ""].join(" ");
     const name = <td><span className="pn" title={productName(p, lang)}>{tillLabel(p, lang)}</span></td>;
@@ -62,16 +66,10 @@ export function RowsTable({ view, lang, marks, busy, decisions }: Props) {
 
     if (view === "checks") {
       const received = ingredients(p, lang);
-      const ingr = a?.id === "ingredients"
-        ? (d === "accepted" ? <span>{short((lang === "fr" ? a.toFr : a.to) ?? "")} {done}</span>
-          : d === "declined" ? <span>{short(received)} {keptChip}</span>
-          : <span style={{ color: marks.has("anom:ingredients") ? "var(--red)" : undefined }}>{short(received)}</span>)
-        : received ? <span className="muted">{short(received)}</span> : <span className="chip ghosted">{L.emptyCell}</span>;
-      const weight = a?.id === "weight"
-        ? (d === "accepted" ? <span>{fmtNum(Number(a.to), lang, 3)} kg {done}</span>
-          : d === "declined" ? <span className="chip warn">{L.emptyCell} · {lang === "fr" ? "conservé" : "kept"}</span>
-          : marks.has("anom:weight") ? <span className="chip warn">{L.emptyCell}</span> : <span className="chip ghosted">{L.emptyCell}</span>)
-        : r.net_weight_kg ? `${fmtNum(Number(r.net_weight_kg), lang, 3)} kg` : <span className="chip ghosted">{L.emptyCell}</span>;
+      const ingr = received ? <span className="muted">{short(received)}</span> : <span className="chip ghosted">{L.emptyCell}</span>;
+      const weight = r.net_weight_kg ? `${fmtNum(Number(r.net_weight_kg), lang, 3)} kg`
+        : !s.inPt ? <span className="chip ghosted">{L.emptyCell}</span>
+        : <span className={`chip ${marks.has("gap:weight") ? "warn" : "ghosted"}`}>{L.emptyCell}</span>;
       const status = !scoped ? null
         : !s.inPt ? <span className="chip">{L.outScope} · {lang === "fr" ? "non-alimentaire" : "non-food"}</span>
         : !s.inWwf ? <span className="chip warn">{L.excludedA} · WWF</span>
@@ -84,47 +82,69 @@ export function RowsTable({ view, lang, marks, busy, decisions }: Props) {
       );
     }
 
+    if (view === "enrich") {
+      if (!s.inPt) return outRow(i, name, 4);
+      const found = marks.has(`db:${i}`);
+      const viaTable = s.protSrc === "nevo";
+      const protKnown = a?.id === "protein" ? !!d : viaTable ? marks.has(`tab:${i}`) : found;
+      const off = !found ? <Wait busy={busy} />
+        : <span className={`chip ${s.enrich?.off === "found" ? "ok" : "warn"}`}>{s.enrich?.off === "found" ? L.offFound : L.offNoFigure}</span>;
+      const chips = (s.enrich?.added ?? []).filter((k) => !(a?.id === "weight" && k === "weight")).map((k) => (
+        <span className="chip plant" key={k} title={k === "ingredients" ? ingredientsUsed(p, lang) : undefined}>+ {L.addedChips[k]}</span>
+      ));
+      const anomChip = a && marks.has(`anom:${a.id}`) ? (
+        d === "accepted" ? <span className="chip ok">{a.id === "ingredients" ? L.addedChips.ingredients : a.id === "weight" ? L.addedChips.weight : L.addedChips.protein} ✓</span>
+        : d === "declined" ? keptChip
+        : <span className="chip warn">{L.toReview}</span>
+      ) : null;
+      const added = found ? <span style={{ display: "inline-flex", gap: 6, flexWrap: "wrap" }}>{chips}{anomChip}{!chips.length && !anomChip && s.protSrc === "declared" ? <span className="chip ghosted">{lang === "fr" ? "protéines" : "protein"} {L.checked} ✓</span> : null}</span> : null;
+      const prot = a?.id === "protein" && !d && marks.has("anom:protein") ? <span><s style={{ color: "var(--red)" }}>{a.from}</s> g</span>
+        : protKnown ? <span><b>{fmtNum(s.prot, lang)}</b> g</span>
+        : found && viaTable ? <Wait busy={busy} /> : null;
+      const src = protKnown ? <span className={`chip ${s.protSrc === "declared" ? "" : "ok"}`} title={s.tables?.nevo?.[0] ?? s.tables?.ciqual?.[0]}>{L.sources[s.protSrc]}</span> : null;
+      return <tr key={i} className={cls}>{name}<td>{off}</td><td>{added}</td><td>{prot}</td><td>{src}</td></tr>;
+    }
+
     if (view === "classify") {
       const shown = marks.has(`cls:${i}`);
-      if (!s.inPt) return (
-        <tr key={i} className="out">{name}<td colSpan={4}>{L.outScope} · {lang === "fr" ? "non-alimentaire" : "non-food"}</td></tr>
-      );
-      const wwf = !s.wwf ? <span className="chip">{L.excludedA}</span>
-        : s.wwf.struct === "composite" ? <span className="chip composite">{L.composite} · {L.cats[s.wwf.cat!]}</span>
-        : <span className={`chip ${s.wwf.origin}`}>{wwfText(p, lang, false)} · {L.origin[s.wwf.origin!]}</span>;
+      if (!s.inPt) return outRow(i, name, 5);
+      const first = !reviewed && s.first ? s.first : null;
+      const wwf = first ? first.wwf : s.wwf;
+      const pt = first ? first.pt : s.pt!;
+      const sub = first ? null : s.ptSub;
+      const wwfChip = !wwf ? <span className="chip">{L.excludedA}</span>
+        : wwf.struct === "composite" ? <span className="chip composite">{L.composite} · {L.cats[wwf.cat!]}</span>
+        : <span className={`chip ${wwf.origin}`}>{wwfText({ ...p, res: { ...s, wwf } }, lang, false)} · {L.origin[wwf.origin!]}</span>;
       return (
         <tr key={i} className={shown ? "fresh" : ""}>
           {name}
           {shown ? <>
             <td><span className={`chip ${s.route === "model" ? "ok" : "ink"}`}>{L.routes[s.route]}</span></td>
-            <td>{wwf}</td>
-            <td><span className={`chip ${s.pt}`}><i />{L.classes[s.pt!]}</span></td>
-            <td className="conf">{s.route === "model" ? fmtNum(s.conf, lang, 2) : <span className="chip ghosted">{lang === "fr" ? "connu" : "known"}</span>}</td>
-          </> : <><td className="wait"><Wait busy={busy} /></td><td className="wait" /><td className="wait" /><td className="wait" /></>}
+            <td>{wwfChip}</td>
+            <td><span className={`chip ${pt}`}><i />{L.classes[pt]}</span></td>
+            <td>{sub ? <span className="muted">{L.subs[sub]}</span> : null}</td>
+            <td className="conf">{reviewed && s.first ? <span className="chip warn">{L.correctedAtReview}</span>
+              : s.route === "model" ? fmtNum((s.first ?? s).conf, lang, 2) : <span className="chip ghosted">{lang === "fr" ? "connu" : "known"}</span>}</td>
+          </> : <><td className="wait"><Wait busy={busy} /></td><td className="wait" /><td className="wait" /><td className="wait" /><td className="wait" /></>}
         </tr>
       );
     }
 
-    // match: protein content and split
-    if (!s.inPt) return <tr key={i} className="out">{name}<td colSpan={4}>{L.outScope} · {lang === "fr" ? "non-alimentaire" : "non-food"}</td></tr>;
-    const protShown = a?.id === "protein"
-      ? (d ? <span><b>{fmtNum(s.prot, lang)}</b> g {d === "accepted" ? done : keptChip}</span>
-        : marks.has("anom:protein") ? <span><s style={{ color: "var(--red)" }}>{a.from}</s> g</span> : null)
-      : marks.has(`prot:${i}`) ? <span><b>{fmtNum(s.prot, lang)}</b> g</span> : null;
-    const srcShown = (a?.id === "protein" ? !!d : marks.has(`prot:${i}`)) ? <span className={`chip ${s.protSrc === "declared" ? "" : "ok"}`}>{L.sources[s.protSrc]}</span> : null;
+    // split: on the validated classes, protein content known since the databases step
+    if (!s.inPt) return outRow(i, name, 3);
     const split = marks.has(`split:${i}`);
+    const keptProt = a?.id === "protein" && d === "declined";
     return (
       <tr key={i} className={cls}>
         {name}
-        <td>{protShown ?? <Wait busy={busy} />}</td>
-        <td>{srcShown ?? (a?.id === "protein" && marks.has("anom:protein") ? <span className="chip warn">{L.toReview}</span> : null)}</td>
+        <td><span><b>{fmtNum(s.prot, lang)}</b> g {keptProt ? keptChip : null}</span></td>
         <td style={{ minWidth: 190 }}>{split ? (s.split === "zero" ? <span className="chip ghosted">{L.splits.zero}</span> : (
           <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <span className="split" style={{ width: 90 }}><i style={{ width: `${s.plant * 100}%`, background: "var(--plant)" }} /><i style={{ width: `${(1 - s.plant) * 100}%`, background: "var(--animal)" }} /></span>
             <span className="num">{fmtPct(s.plant, lang, 0)}</span>
             <span className="chip ghosted">{L.splits[s.split]}</span>
           </span>
-        )) : <Wait busy={busy && marks.has("anom:protein")} />}</td>
+        )) : <Wait busy={busy} />}</td>
         <td>{split && s.level ? <span className={`chip ${s.level === "A" ? "ink" : "warn"}`}>{s.level}</span> : null}</td>
       </tr>
     );
