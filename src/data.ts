@@ -60,7 +60,7 @@ export const downloads = (d: Decisions) => {
   const g = (google.variants as Record<string, { report: Record<Lang, string>; workbook: string; adjust: string }>)[key];
   return {
     report: { en: slides(g.report.en), fr: slides(g.report.fr) },
-    workbook: sheets(g.workbook),
+    workbook: "https://docs.google.com/spreadsheets/d/1jxswP0s-XHCll_IQSgvlk0IpZSJFkTTw94ybYhLAnBU/edit?gid=445497514#gid=445497514",
     adjust: sheets(g.adjust),
     csv: `${v}/HarbourMarket_products.csv`,
     scope: { en: `${v}/HarbourMarket_Scope_Statement_EN.pdf`, fr: `${v}/HarbourMarket_Scope_Statement_FR.pdf` },
