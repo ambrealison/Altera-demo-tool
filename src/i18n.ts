@@ -1,9 +1,9 @@
-import type { Lang, Pick, PtClass, PtSub, ProtSrc, Route } from "./types";
+import type { Lang, PtClass, PtSub, ProtSrc, Route } from "./types";
 
 export const fill = (s: string, v: Record<string, string | number>) => s.replace(/\{(\w+)\}/g, (_, k) => String(v[k] ?? `{${k}}`));
 
-export type StepId = "import" | "checks" | "enrich" | "classify" | "review" | "split" | "ratios" | "final" | "deliver";
-export const STEP_IDS: StepId[] = ["import", "checks", "enrich", "classify", "review", "split", "ratios", "final", "deliver"];
+export type StepId = "import" | "checks" | "enrich" | "classify" | "split" | "ratios" | "deliver";
+export const STEP_IDS: StepId[] = ["import", "checks", "enrich", "classify", "split", "ratios", "deliver"];
 
 const en = {
   newProject: "New engagement",
@@ -15,16 +15,14 @@ const en = {
   log: "Engine log", live: "running", idle: "idle", logEmpty: "Waiting for a file.",
   steps: {
     import: { name: "Import", title: "Import the catalogue", desc: "Drop the retailer's export: one row per product, with the volumes sold over twelve months.", run: "", done: "Imported" },
-    checks: { name: "Data checks", title: "Check the file", desc: "Run checks on every column of data and set the scope.", run: "Run data checks", done: "Checks done" },
+    checks: { name: "Data checks", title: "Check the file", desc: "Run checks on every column of data, set the scope, and read how much of its sales the retailer says the file covers.", run: "Run data checks", done: "Checks done" },
     enrich: { name: "Databases", title: "Add and check with the databases", desc: "Before anything is classified, every product is looked up in Open Food Facts by its barcode, then in NEVO and the country's national food table (e.g. CIQUAL for France, BLS for Germany), by name. What the file leaves empty is added; what it declares is checked.", run: "Query the databases", done: "Added and checked" },
     classify: { name: "Classification", title: "Classify every product", desc: "WWF and the Protein Tracker are read separately, then the sub-group of every core product. The reference database answers first; a language model reads the rest, with what the databases added.", run: "Classify {n} products", done: "Classified" },
-    review: { name: "Expert review", title: "Validate before any figure", desc: "The run stops here. An Altera reviewer checks a sample: the largest products, the best sellers and the hard cases first, then products drawn at random to measure accuracy. Every verdict comes back into the tool, traced.", run: "Send for review", done: "Validated" },
-    split: { name: "Protein split", title: "Split protein between plant and animal", desc: "On the validated classes: the ingredient list first, then NEVO, which gives the plant and animal protein of each food, then the 50/50 convention.", run: "Split protein", done: "Split" },
-    ratios: { name: "Provisional ratios", title: "Calculate both ratios", desc: "On the file received: WWF in tonnes of product, then the Protein Tracker in tonnes of protein, calculated separately.", run: "Calculate ratios", done: "Calculated" },
-    final: { name: "Final ratio", title: "From the file to all sales", desc: "The file rarely holds every sale. The retailer's coverage questionnaire gives the share of each department's sales the file holds; each department is stretched by it, and both ratios are kept side by side.", run: "Apply the questionnaire", done: "Adjusted" },
-    deliver: { name: "Deliverables", title: "Produce the deliverables", desc: "Last checks on the workbook, then the insights report, the formula-driven workbook, the scope adjustment, the line-level file and the WWF scope statement.", run: "Generate deliverables", done: "Ready" },
+    split: { name: "Protein split", title: "Split protein between plant and animal", desc: "The ingredient list first, then NEVO, which gives the plant and animal protein of each food, then the 50/50 convention.", run: "Split protein", done: "Split" },
+    ratios: { name: "Ratios", title: "Calculate both ratios", desc: "On the file received: WWF in tonnes of product, then the Protein Tracker in tonnes of protein, calculated separately.", run: "Calculate ratios", done: "Calculated" },
+    deliver: { name: "Deliverables", title: "Produce the deliverables", desc: "Last checks on the workbook, then the insights report, the formula-driven workbook, the line-level file and the WWF scope statement.", run: "Generate deliverables", done: "Ready" },
   } as Record<StepId, { name: string; title: string; desc: string; run: string; done: string }>,
-  stepOf: "Step {n} of 9",
+  stepOf: "Step {n} of 7",
   running: "Running", next: "Next step",
   needs: "{n} to review",
   // import
@@ -59,7 +57,6 @@ const en = {
   checked: "checked",
   checksTitle: "Checks",
   classifyChecks: [["Every value is an output of the Altera glossary", "{n} products"], ["No food group on a WWF composite", "rule held"], ["Sub-groups only in FG1, FG2, FG3, FG5", "rule held"], ["×10 dairy factor on cheese only", "1 cheese"], ["Every core product has its sub-group", "{core} products"]] as [string, string][],
-  correctedAtReview: "corrected at review",
   routes: { reference: "Reference database", model: "Language model" } as Record<Route, string>,
   routeNotes: { reference: "already classified, found by barcode", model: "one product at a time, every field validated" } as Record<Route, string>,
   routeOut: ["Out of scope · non-food", "set aside at the data checks, not classified"] as [string, string],
@@ -71,15 +68,6 @@ const en = {
   fg: { FG1: "Protein-Rich Foods", FG2: "Dairy and Dairy Alternatives", FG3: "Fats & Oils", FG4: "Fruits & Vegetables", FG5: "Grains / Cereal", FG6: "Tubers & Starchy Vegetables", FG7: "Snacks high in added fats, salt, and sugar" } as Record<string, string>,
   // match
   sources: { declared: "Declared, checked", reference: "Altera reference database", off: "Open Food Facts", nevo: "NEVO", ciqual: "CIQUAL" } as Record<ProtSrc, string>,
-  // review
-  rounds: [["Round 1 · Improvement", "The largest products in protein, the best sellers, the hard cases"], ["Round 2 · Coherence", "Corrections carried to look-alikes, WWF against the Protein Tracker"], ["Round 3 · Accuracy", "Products drawn at random, measured field by field"]] as [string, string][],
-  roundState: { waiting: "Not sent", sent: "With the reviewer", back: "Verdicts back", corrected: "{n} corrected, applied", coherent: "All consistent", measured: "Measured" },
-  reviewCols: { product: "Product", as: "Selected as", model: "Model's answer", reviewer: "Reviewer", status: "Status" },
-  picks: { ratio_check: "Ratio check", best_seller: "Best seller", hard_case: "Hard case", random: "Random product" } as Record<Pick, string>,
-  ok: "Ok", corrected: "Corrected",
-  peasNote: "Peas are pulses in WWF: FG1",
-  coherence: "Look-alike: {p}, already Pulses · WWF and the Protein Tracker agree in kind on {n} products",
-  accuracyNote: "Accuracy measured field by field on the random products, reported with the deliverables. Nothing is calculated before both rounds are back.",
   sourceCounts: "Where the protein values come from",
   splitCounts: "How the split was measured",
   splitChecks: [["Plant + animal = total, row by row", "{n} rows"], ["A table's ratio is borrowed only if it fits the product's nature", "PRINGLES: NEVO all plant, the list has milk · refused, 50/50 at level B"]] as [string, string][],
@@ -90,19 +78,15 @@ const en = {
   levelA: "Level A: {v} of protein",
   byClass: "Protein Tracker · by group", byGroup: "WWF · by food group", bySub: "Protein Tracker · core groups by sub-group", ofProtein: "of all protein",
   plant: "Plant", animal: "Animal",
-  // final ratio
-  questionnaire: "Coverage questionnaire · returned by Harbour Market",
-  covCols: ["Department", "Share of its sales in the file", "Factor"],
+  // coverage, in the data checks
+  questionnaire: "Coverage · as Harbour Market reports it",
+  covCols: ["Department", "Share of its sales in the file"],
   held: "The file holds {v} of food sales", minHeld: "minimum 80%",
-  compare: "Provisional and final",
-  compareCols: ["", "On the file", "All sales"],
-  compareNote: "Each department keeps its own plant share; only its weight in the total changes. The provisional ratio is never overwritten.",
   // deliver
   deliverChecks: [["Each total equals the sum of its block", "every table"], ["Every table covers every value of its column", "no value left out"], ["Every formula recomputed outside Excel", "all match"], ["Every tab evaluated in a spreadsheet", "8 tabs"]] as [string, string][],
   files: [
-    ["Insights report", "Google Slides · where the ratio comes from, provisional and final, what would move it"],
+    ["Insights report", "Google Slides · where the ratio comes from, what would move it"],
     ["Workbook", "Google Sheets · formula-driven, one input: your volumes"],
-    ["Scope adjustment", "Google Sheets · coverage by department, provisional and final ratios side by side"],
     ["Line-level file", "CSV · classes, contents, split, level and the source of every value"],
     ["Scope statement", "PDF · required by WWF, Appendix A tab 6"],
   ] as [string, string][],
@@ -122,16 +106,14 @@ const fr: Dict = {
   log: "Journal du moteur", live: "en cours", idle: "en attente", logEmpty: "En attente d'un fichier.",
   steps: {
     import: { name: "Import", title: "Importer le catalogue", desc: "Déposez l'export du distributeur : une ligne par produit, avec les volumes vendus sur douze mois.", run: "", done: "Importé" },
-    checks: { name: "Contrôles du fichier", title: "Contrôler le fichier", desc: "Contrôler chaque colonne des données et fixer le périmètre.", run: "Lancer les contrôles", done: "Contrôles faits" },
+    checks: { name: "Contrôles du fichier", title: "Contrôler le fichier", desc: "Contrôler chaque colonne des données, fixer le périmètre et lire la part de ses ventes que le fichier couvre, selon le distributeur.", run: "Lancer les contrôles", done: "Contrôles faits" },
     enrich: { name: "Bases de données", title: "Compléter et vérifier avec les bases", desc: "Avant tout classement, chaque produit est cherché dans Open Food Facts par son code-barres, puis dans NEVO et la table nationale du pays (par exemple CIQUAL pour la France, BLS pour l'Allemagne), par son nom. Ce que le fichier laisse vide est complété ; ce qu'il déclare est vérifié.", run: "Interroger les bases", done: "Complété et vérifié" },
     classify: { name: "Classification", title: "Classer chaque produit", desc: "WWF et le Protein Tracker sont lus séparément, puis le sous-groupe de chaque produit core. La base de référence répond d'abord ; un modèle de langage lit le reste, avec ce que les bases ont ajouté.", run: "Classer {n} produits", done: "Classés" },
-    review: { name: "Revue experte", title: "Valider avant tout chiffre", desc: "Le traitement s'arrête ici. Un relecteur Altera vérifie un échantillon : les plus gros produits, les meilleures ventes et les cas difficiles d'abord, puis des produits tirés au hasard pour mesurer l'exactitude. Chaque verdict revient dans l'outil, tracé.", run: "Envoyer en revue", done: "Validé" },
-    split: { name: "Partage des protéines", title: "Partager les protéines entre végétal et animal", desc: "Sur les classes validées : la liste d'ingrédients d'abord, puis NEVO, qui donne les protéines végétales et animales de chaque aliment, puis la convention 50/50.", run: "Partager les protéines", done: "Partagées" },
-    ratios: { name: "Ratios provisoires", title: "Calculer les deux ratios", desc: "Sur le fichier reçu : WWF en tonnes de produit, puis le Protein Tracker en tonnes de protéines, calculés séparément.", run: "Calculer les ratios", done: "Calculés" },
-    final: { name: "Ratio final", title: "Du fichier à toutes les ventes", desc: "Le fichier contient rarement toutes les ventes. Le questionnaire de couverture du distributeur donne la part des ventes de chaque rayon présente dans le fichier ; chaque rayon est étiré d'autant, et les deux ratios restent côte à côte.", run: "Appliquer le questionnaire", done: "Ajusté" },
-    deliver: { name: "Livrables", title: "Produire les livrables", desc: "Derniers contrôles du classeur, puis le rapport d'analyse, le classeur tout en formules, l'ajustement au périmètre, le fichier ligne à ligne et la déclaration de périmètre WWF.", run: "Générer les livrables", done: "Prêts" },
+    split: { name: "Partage des protéines", title: "Partager les protéines entre végétal et animal", desc: "La liste d'ingrédients d'abord, puis NEVO, qui donne les protéines végétales et animales de chaque aliment, puis la convention 50/50.", run: "Partager les protéines", done: "Partagées" },
+    ratios: { name: "Ratios", title: "Calculer les deux ratios", desc: "Sur le fichier reçu : WWF en tonnes de produit, puis le Protein Tracker en tonnes de protéines, calculés séparément.", run: "Calculer les ratios", done: "Calculés" },
+    deliver: { name: "Livrables", title: "Produire les livrables", desc: "Derniers contrôles du classeur, puis le rapport d'analyse, le classeur tout en formules, le fichier ligne à ligne et la déclaration de périmètre WWF.", run: "Générer les livrables", done: "Prêts" },
   },
-  stepOf: "Étape {n} sur 9",
+  stepOf: "Étape {n} sur 7",
   running: "En cours", next: "Étape suivante",
   needs: "{n} à valider",
   dropTitle: "Déposez le CSV du catalogue ici",
@@ -162,7 +144,6 @@ const fr: Dict = {
   checked: "vérifiée",
   checksTitle: "Contrôles",
   classifyChecks: [["Chaque valeur est une sortie du glossaire Altera", "{n} produits"], ["Pas de groupe sur un composite WWF", "règle respectée"], ["Sous-groupes seulement en FG1, FG2, FG3, FG5", "règle respectée"], ["Facteur laitier ×10 sur le fromage seulement", "1 fromage"], ["Chaque produit core a son sous-groupe", "{core} produits"]],
-  correctedAtReview: "corrigé en revue",
   routes: { reference: "Base de référence", model: "Modèle de langage" },
   routeNotes: { reference: "déjà classé, retrouvé par code-barres", model: "un produit à la fois, chaque champ validé" },
   routeOut: ["Hors périmètre · non-alimentaire", "mis de côté aux contrôles du fichier, non classé"],
@@ -173,14 +154,6 @@ const fr: Dict = {
     milk_yoghurts: "Lait, yaourts et crèmes", red_meat: "Viande rouge", poultry: "Volaille", eggs: "Œufs", fish_seafood: "Poissons et fruits de mer", cheese: "Fromage", other_animal: "Autre" },
   fg: { FG1: "Aliments riches en protéines", FG2: "Produits laitiers et alternatives", FG3: "Matières grasses et huiles", FG4: "Fruits et légumes", FG5: "Céréales", FG6: "Tubercules et légumes féculents", FG7: "Snacks riches en graisses, sel et sucres ajoutés" },
   sources: { declared: "Déclarée, contrôlée", reference: "Base de référence Altera", off: "Open Food Facts", nevo: "NEVO", ciqual: "CIQUAL" },
-  rounds: [["Tour 1 · Amélioration", "Les plus gros produits en protéines, les meilleures ventes, les cas difficiles"], ["Tour 2 · Cohérence", "Corrections étendues aux produits semblables, WWF confronté au Protein Tracker"], ["Tour 3 · Exactitude", "Produits tirés au hasard, mesurés champ par champ"]],
-  roundState: { waiting: "Pas envoyé", sent: "Chez le relecteur", back: "Verdicts reçus", corrected: "{n} corrigé, appliqué", coherent: "Tout concorde", measured: "Mesuré" },
-  reviewCols: { product: "Produit", as: "Choisi comme", model: "Réponse du modèle", reviewer: "Relecteur", status: "Statut" },
-  picks: { ratio_check: "Contrôle du ratio", best_seller: "Meilleure vente", hard_case: "Cas difficile", random: "Tirage au hasard" },
-  ok: "Ok", corrected: "Corrigé",
-  peasNote: "Les petits pois sont des légumineuses pour WWF : FG1",
-  coherence: "Produit semblable : {p}, déjà en légumineuses · WWF et le Protein Tracker concordent sur {n} produits",
-  accuracyNote: "Exactitude mesurée champ par champ sur les produits tirés au hasard, rapportée avec les livrables. Rien n'est calculé avant le retour des deux tours.",
   sourceCounts: "D'où viennent les teneurs",
   splitCounts: "Comment le partage a été mesuré",
   splitChecks: [["Végétal + animal = total, ligne à ligne", "{n} lignes"], ["Le ratio d'une table n'est emprunté que s'il respecte la nature du produit", "PRINGLES : NEVO tout végétal, la liste contient du lait · refusé, 50/50 au niveau B"]],
@@ -190,17 +163,13 @@ const fr: Dict = {
   levelA: "Niveau A : {v} des protéines",
   byClass: "Protein Tracker · par groupe", byGroup: "WWF · par groupe d'aliments", bySub: "Protein Tracker · groupes core par sous-groupe", ofProtein: "des protéines",
   plant: "Végétal", animal: "Animal",
-  questionnaire: "Questionnaire de couverture · retourné par Harbour Market",
-  covCols: ["Rayon", "Part de ses ventes dans le fichier", "Facteur"],
+  questionnaire: "Couverture · selon Harbour Market",
+  covCols: ["Rayon", "Part de ses ventes dans le fichier"],
   held: "Le fichier contient {v} des ventes alimentaires", minHeld: "minimum 80 %",
-  compare: "Provisoire et final",
-  compareCols: ["", "Sur le fichier", "Toutes les ventes"],
-  compareNote: "Chaque rayon garde sa propre part végétale ; seul son poids dans le total change. Le ratio provisoire n'est jamais écrasé.",
   deliverChecks: [["Chaque total égale la somme de son bloc", "chaque tableau"], ["Chaque tableau couvre toutes les valeurs de sa colonne", "aucune valeur oubliée"], ["Chaque formule recalculée hors d'Excel", "toutes concordent"], ["Chaque onglet évalué dans un tableur", "8 onglets"]],
   files: [
-    ["Rapport d'analyse", "Google Slides · d'où vient le ratio, provisoire et final, ce qui le ferait bouger"],
+    ["Rapport d'analyse", "Google Slides · d'où vient le ratio, ce qui le ferait bouger"],
     ["Classeur", "Google Sheets · tout en formules, une seule saisie : vos volumes"],
-    ["Ajustement au périmètre", "Google Sheets · couverture par rayon, ratios provisoire et final côte à côte"],
     ["Fichier ligne à ligne", "CSV · classes, teneurs, partage, niveau et source de chaque valeur"],
     ["Déclaration de périmètre", "PDF · exigée par WWF, Appendix A onglet 6"],
   ],

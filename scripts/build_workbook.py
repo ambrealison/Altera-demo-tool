@@ -575,16 +575,11 @@ def main() -> int:
         rows, _ = build(cat, variant, xlsx)
         write_csv(rows, csv_path)
         errors, n_formulas = verify(rows, xlsx)
-        want = build_adjust(cat, rows, out / ADJUST_NAME)
-        errors += verify_adjust(want, out / ADJUST_NAME)
+        # no scope adjustment workbook: the ratios stay on the file received (no extrapolation until WWF and GPA approve it)
         e = expected(rows)
-        ratios[variant] = {"fg1": e[("WWF", "C43")], "fg2": e[("WWF", "C46")], "diet": e[("WWF", "C49")], "pt": e[("Protein Tracker", "C3")],
-                           "final": {"fg1": want["C24"], "fg2": want["C25"], "diet": want["C26"], "pt": want["C27"]}, "held": want["B29"]}
-        for k, c in (("fg1", "B24"), ("fg2", "B25"), ("diet", "B26"), ("pt", "B27")):   # the provisional side equals the main workbook
-            if abs(ratios[variant][k] - want[c]) > 1e-9:
-                errors.append(f"scope adjustment {c} {want[c]} vs the workbook's {ratios[variant][k]}")
+        ratios[variant] = {"fg1": e[("WWF", "C43")], "fg2": e[("WWF", "C46")], "diet": e[("WWF", "C49")], "pt": e[("Protein Tracker", "C3")]}
         print(f"  {variant}: WWF FG1 {e[('WWF', 'C43')]:.1%} · FG2 {e[('WWF', 'C46')]:.1%} · whole diet {e[('WWF', 'C49')]:.1%} · "
-              f"Protein Tracker {e[('Protein Tracker', 'C3')]:.1%} · final PT {want['C27']:.1%}, file holds {want['B29']:.1%} · {xlsx.stat().st_size // 1024} KB")
+              f"Protein Tracker {e[('Protein Tracker', 'C3')]:.1%} · {xlsx.stat().st_size // 1024} KB")
         if errors:
             failed = True
             print("REFUSED:", *errors[:30], sep="\n  ")

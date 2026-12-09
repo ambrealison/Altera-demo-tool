@@ -4,7 +4,7 @@
 import type { Event } from "./runner";
 import { spread } from "./runner";
 import type { Decisions, Lang, Product } from "./types";
-import { ANOMALIES, COLUMNS, COLUMN_NAMES, COVERAGE, DEPARTMENTS, IN_PT, N, PRODUCTS, REVIEW, byKey, fmtNum, fmtPct, finalFor, heldFor, resultsFor, tillLabel } from "./data";
+import { ANOMALIES, COLUMNS, COLUMN_NAMES, COVERAGE, DEPARTMENTS, IN_PT, N, PRODUCTS, fmtNum, fmtPct, heldFor, resultsFor, tillLabel } from "./data";
 import built from "./data/deliverables.json";
 
 const idx = (key: string) => PRODUCTS.findIndex((p) => p.key === key);
@@ -72,8 +72,11 @@ export function checksScript(lang: Lang): Script {
     { at: 3800, log: { tag: "scope", text: fr ? `${label(P("lotus"), lang)} → non alimentaire, hors des deux périmètres` : `${label(P("lotus"), lang)} → non-food, out of both scopes` } },
     { at: 4300, log: { tag: "scope", text: fr ? `Liste d'exclusion WWF : ${label(P("cola"), lang)} (soda), ${label(P("beer"), lang)} (alcool)` : `WWF exclusion list: ${label(P("cola"), lang)} (soft drink), ${label(P("beer"), lang)} (alcohol)` } },
     { at: 4800, mark: "scope", log: { tag: "scope", text: fr ? `Périmètre Protein Tracker : ${IN_PT.length} produits, toute l'alimentation` : `Protein Tracker scope: ${IN_PT.length} products, all food` } },
+    { at: 5200, mark: "q:back", log: { tag: "scope", text: fr ? "Couverture déclarée par le distributeur, rayon par rayon" : "Coverage as the retailer reports it, department by department" } },
   );
-  return { events: ev, total: 5100 };
+  spread(DEPARTMENTS.length, 5400, 6900, 19).forEach((at, i) => ev.push({ at, mark: `cov:${DEPARTMENTS[i]}`, log: { tag: "scope", text: `${DEPARTMENTS[i]} ${fmtPct(COVERAGE[DEPARTMENTS[i]], lang, 0)}` } }));
+  ev.push({ at: 7200, mark: "held", log: { tag: "scope", text: `${fmtPct(heldFor({}), lang)} ≥ 80%` } });
+  return { events: ev, total: 7500 };
 }
 
 // ------------------------------------------------------------ 3 · databases
@@ -112,31 +115,13 @@ export function classifyScript(lang: Lang): Script {
   ev.push({ at: 3600, log: { tag: "model", text: fr ? `${mod.length} produits lus un par un · WWF, puis Protein Tracker, puis le sous-groupe des produits core` : `${mod.length} products read one at a time · WWF, then the Protein Tracker, then the sub-group of core products` } });
   spread(mod.length, 3900, 7800, 11).forEach((at, i) => {
     const p = mod[i];
-    ev.push({ at, mark: `cls:${idx(p.key)}`, log: { tag: "model", text: `${label(p, lang)} → ${wwfText(p, lang)} | ${CLS[(p.res.first ?? p.res).pt!]} · ${fmtNum(p.res.conf, lang, 2)}` } });
+    ev.push({ at, mark: `cls:${idx(p.key)}`, log: { tag: "model", text: `${label(p, lang)} → ${wwfText(p, lang)} | ${CLS[p.res.pt!]} · ${fmtNum((p.res.first ?? p.res).conf, lang, 2)}` } });
   });
   for (let i = 0; i < CLASSIFY_CHECKS; i++) ev.push({ at: 8200 + i * 380, mark: `chk:classify-${i}` });
   return { events: ev, total: 8200 + CLASSIFY_CHECKS * 380 + 200 };
 }
 
-// ------------------------------------------------------------ 5 · expert review
-export const IMPROVEMENT = REVIEW.improvement.map(([k, as]) => ({ p: byKey(k), as }));
-export const ACCURACY = REVIEW.accuracy.map((k) => byKey(k));
-export function reviewScript(lang: Lang): Script {
-  const fr = lang === "fr";
-  const ev: Event[] = [{ at: 200, mark: "r1:sent", log: { tag: "review", text: fr ? `Tour 1 : ${IMPROVEMENT.length} produits envoyés au relecteur` : `Round 1: ${IMPROVEMENT.length} products sent to the reviewer` } }];
-  spread(IMPROVEMENT.length, 400, 2300, 13).forEach((at, i) => ev.push({ at, mark: `rv:${IMPROVEMENT[i].p.key}` }));
-  ev.push(
-    { at: 3000, mark: "r1:back", log: { tag: "review", text: fr ? "Verdicts reçus, relus et tracés" : "Verdicts back, read and traced" } },
-    { at: 3900, mark: "r1:applied" },
-    { at: 4800, mark: "r2:done", log: { tag: "review", text: fr ? "Tour 2 : cohérence" : "Round 2: coherence" } },
-    { at: 5600, mark: "r3:sent", log: { tag: "review", text: fr ? `Tour 3 : ${ACCURACY.length} produits tirés au hasard` : `Round 3: ${ACCURACY.length} products drawn at random` } },
-  );
-  spread(ACCURACY.length, 5800, 7300, 17).forEach((at, i) => ev.push({ at, mark: `rv:${ACCURACY[i].key}` }));
-  ev.push({ at: 8100, mark: "r3:back", log: { tag: "review", text: fr ? "Verdicts reçus · exactitude mesurée" : "Verdicts back · accuracy measured" } });
-  return { events: ev, total: 8500 };
-}
-
-// ------------------------------------------------------------ 6 · protein split
+// ------------------------------------------------------------ 5 · protein split
 export const SPLIT_CHECKS = 2;
 export function splitScript(lang: Lang, decisions: Decisions): Script {
   const fr = lang === "fr";
@@ -153,7 +138,7 @@ export function splitScript(lang: Lang, decisions: Decisions): Script {
   return { events: ev, total: 5700 + SPLIT_CHECKS * 450 + 200 };
 }
 
-// ------------------------------------------------------------ 7 · provisional ratios
+// ------------------------------------------------------------ 6 · ratios
 export function ratiosScript(lang: Lang, decisions: Decisions): Script {
   const fr = lang === "fr";
   const R = resultsFor(decisions);
@@ -172,37 +157,24 @@ export function ratiosScript(lang: Lang, decisions: Decisions): Script {
   };
 }
 
-// ------------------------------------------------------------ 8 · final ratio
-export function finalScript(lang: Lang, decisions: Decisions): Script {
-  const fr = lang === "fr";
-  const F = finalFor(decisions);
-  const ev: Event[] = [{ at: 200, mark: "q:back", log: { tag: "scope", text: fr ? "Questionnaire de couverture reçu" : "Coverage questionnaire received" } }];
-  spread(DEPARTMENTS.length, 400, 2800, 19).forEach((at, i) => ev.push({ at, mark: `cov:${DEPARTMENTS[i]}`, log: { tag: "scope", text: `${DEPARTMENTS[i]} ${fmtPct(COVERAGE[DEPARTMENTS[i]], lang, 0)}` } }));
-  ev.push({ at: 3200, mark: "held", log: { tag: "scope", text: `${fmtPct(heldFor(decisions), lang)} ≥ 80%` } });
-  (["fg1", "fg2", "diet", "pt"] as const).forEach((k, i) => ev.push({ at: 3700 + i * 450, mark: `fin:${k}`, log: { tag: "calc", text: `${k} ${fmtPct(k === "pt" ? F.pt.ratio : F.wwf[k], lang)}` } }));
-  return { events: ev, total: 5600 };
-}
-
-// ------------------------------------------------------------ 9 · deliverables
-// the workbook checks first, then the insights report, the workbook, the scope adjustment, the line-level file and the scope statement
+// ------------------------------------------------------------ 7 · deliverables
+// the workbook checks first, then the insights report, the workbook, the line-level file and the scope statement
 export const DELIVER_CHECKS = 4;
-export const DELIVER_TOTAL = 22000;
-export const FILE_WINDOWS: [number, number][] = [[2400, 8200], [8200, 13600], [13600, 16200], [16200, 18800], [18800, 21600]];
+export const DELIVER_TOTAL = 19400;
+export const FILE_WINDOWS: [number, number][] = [[2400, 8200], [8200, 13600], [13600, 16200], [16200, 19000]];
 export function deliverScript(lang: Lang, decisions: Decisions): Script {
   const fr = lang === "fr";
   const R = resultsFor(decisions);
   const f = fmtNum(built.formulas, lang, 0);
-  const name = fr ? ["Rapport d'analyse", "Classeur", "Ajustement au périmètre", "Fichier ligne à ligne", "Déclaration de périmètre"] : ["Insights report", "Workbook", "Scope adjustment", "Line-level file", "Scope statement"];
+  const name = fr ? ["Rapport d'analyse", "Classeur", "Fichier ligne à ligne", "Déclaration de périmètre"] : ["Insights report", "Workbook", "Line-level file", "Scope statement"];
   const steps: string[][] = fr ? [
-    [`couverture, les ratios en un coup d'œil`, `le périmètre : ${IN_PT.length} produits, ${fmtNum(R.massT, lang, 0)} t`, "WWF par groupe d'aliments", "Protein Tracker par groupe et par sous-groupe", "du ratio provisoire au ratio final", "les leviers : 3 scénarios recalculés"],
+    [`couverture, les ratios en un coup d'œil`, `le périmètre : ${IN_PT.length} produits, ${fmtNum(R.massT, lang, 0)} t`, "WWF par groupe d'aliments", "Protein Tracker par groupe et par sous-groupe", "les leviers : 3 scénarios recalculés"],
     ["onglets Welcome, Protein Tracker, WWF, By category", "onglets By department, By brand, By product, Data", `${f} formules écrites · une seule saisie : les volumes`],
-    ["couverture par rayon, en saisie", "ratios provisoire et final côte à côte"],
     [`${N} lignes · 30 colonnes, celles de l'onglet Data`, "source de chaque valeur écrite"],
     ["périmètre couvert · approche produit par produit", "données utilisées · hypothèses de volumes"],
   ] : [
-    ["cover, the ratios at a glance", `the scope: ${IN_PT.length} products, ${fmtNum(R.massT, lang, 0)} t`, "WWF by food group", "Protein Tracker by group and sub-group", "from the provisional to the final ratio", "the levers: 3 scenarios recalculated"],
+    ["cover, the ratios at a glance", `the scope: ${IN_PT.length} products, ${fmtNum(R.massT, lang, 0)} t`, "WWF by food group", "Protein Tracker by group and sub-group", "the levers: 3 scenarios recalculated"],
     ["tabs Welcome, Protein Tracker, WWF, By category", "tabs By department, By brand, By product, Data", `${f} formulas written · one input: volumes`],
-    ["coverage by department, as input", "provisional and final ratios side by side"],
     [`${N} rows · 30 columns, those of the Data tab`, "source of every value written"],
     ["scope covered · product-level approach", "data used · volume assumptions"],
   ];

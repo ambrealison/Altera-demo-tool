@@ -1,6 +1,6 @@
 // Print the two PDF deliverables, in English and French, for each combination of the presenter's
 // decisions on the three anomalies (folder name: a or d per anomaly, ingredients, weight, protein):
-//   public/downloads/<aaa>/HarbourMarket_Insights_Report_{EN,FR}.pdf   six 16:9 pages
+//   public/downloads/<aaa>/HarbourMarket_Insights_Report_{EN,FR}.pdf   five 16:9 pages
 //   public/downloads/<aaa>/HarbourMarket_Scope_Statement_{EN,FR}.pdf   one A4 page
 //
 //     node scripts/build_documents.mjs
@@ -21,10 +21,10 @@ const built = JSON.parse(readFileSync(join(ROOT, "src/data/deliverables.json"), 
 const ORDER = ["ingredients", "weight", "protein"];
 const VARIANTS = ["a", "d"].flatMap((x) => ["a", "d"].flatMap((y) => ["a", "d"].map((z) => x + y + z)));
 // the products and figures of the variant being printed (set by useVariant)
-let P, IN_PT, D, R, F, HELD, SCEN, fg1Animal, declaredShare, levelB;
+let P, IN_PT, D, R, HELD, SCEN, fg1Animal, declaredShare, levelB;
 const COV = cat.coverage;
-/** The final ratio: every department stretched by the share of its sales the file holds. */
-const kgFinal = (p) => kgBase(p) / (COV[p.raw.department] ?? 1);
+/** The coverage the retailer reports for each department: only used for the share of the sales the file holds. */
+const kgAll = (p) => kgBase(p) / (COV[p.raw.department] ?? 1);
 const FG = ["FG1", "FG2", "FG3", "FG4", "FG5", "FG6", "FG7"];
 const CLASSES = ["animal_core", "composite", "plant_non_core", "plant_core"];
 const PHD = { fg1: 0.6, diet: 0.74 };
@@ -79,15 +79,12 @@ function useVariant(variant) {
   R = compute();
   // the workbook of this variant prints these four (scripts/build_workbook.py); the report must say the same
   // (to 0.01 point: the workbook rounds each plant content to 0.01 g)
-  F = compute(kgFinal);
   const food = P.filter((p) => p.res.inPt);
-  HELD = food.reduce((a, p) => a + kgBase(p), 0) / food.reduce((a, p) => a + kgFinal(p), 0);
+  HELD = food.reduce((a, p) => a + kgBase(p), 0) / food.reduce((a, p) => a + kgAll(p), 0);
   for (const k of ["fg1", "fg2", "diet", "pt"]) {
-    const want = built.ratios[variant][k], wantF = built.ratios[variant].final[k];
+    const want = built.ratios[variant][k];
     if (Math.abs(R[k] - want) > 1e-4) throw new Error(`${variant}: ${k} = ${R[k]} differs from the workbook (${want})`);
-    if (Math.abs(F[k] - wantF) > 1e-4) throw new Error(`${variant}: final ${k} = ${F[k]} differs from the scope adjustment (${wantF})`);
   }
-  if (Math.abs(HELD - built.ratios[variant].held) > 1e-9) throw new Error(`${variant}: the file holds ${HELD}, the scope adjustment says ${built.ratios[variant].held}`);
   SCEN = [
     { id: "milk", r: compute(shift("milk", "soy_drink", 0.2)), wwf: "fg2" },
     { id: "beef", r: compute(shift("beef_mince", "plant_mince", 0.2)), wwf: "fg1" },
@@ -132,7 +129,7 @@ const CREDIT = {
 const DATE = { en: "6 December 2026", fr: "6 décembre 2026" };
 const DEPT_FR = { Butchery: "Boucherie", Poultry: "Volaille", Deli: "Charcuterie", Grocery: "Épicerie", Dairy: "Crèmerie", Cheese: "Fromages", "Plant-based": "Végétal",
   Bakery: "Boulangerie", Breakfast: "Petit-déjeuner", Snacks: "Biscuits et snacks", "Ready meals": "Plats préparés", Frozen: "Surgelés", Drinks: "Boissons", "Beer & wine": "Bières et vins" };
-const PAGES = 6;
+const PAGES = 5;
 
 function words(lang) {
   const fr = lang === "fr";
@@ -150,13 +147,13 @@ function words(lang) {
       sub: fr ? `${n} produits classés un par un, deux méthodologies de référence appliquées à la même base produits, et ce qui ferait bouger le chiffre.`
         : `${n} products classified one by one, two reference methodologies applied to the same product base, and what would move the figure.`,
       who: fr ? "Harbour Market · Catalogue 2026" : "Harbour Market · Catalogue 2026",
-      glance: fr ? "En un coup d'œil · ratio final" : "At a glance · final ratio",
+      glance: fr ? "En un coup d'œil" : "At a glance",
       k: [
-        ["WWF · " + (fr ? "aliments riches en protéines (FG1)" : "Protein-Rich Foods (FG1)"), F.fg1, PHD.fg1, R.fg1],
-        ["WWF · " + (fr ? "toute l'alimentation" : "whole diet"), F.diet, PHD.diet, R.diet],
-        ["Protein Tracker · " + (fr ? "toutes les protéines" : "all protein"), F.pt, null, R.pt],
+        ["WWF · " + (fr ? "aliments riches en protéines (FG1)" : "Protein-Rich Foods (FG1)"), R.fg1, PHD.fg1],
+        ["WWF · " + (fr ? "toute l'alimentation" : "whole diet"), R.diet, PHD.diet],
+        ["Protein Tracker · " + (fr ? "toutes les protéines" : "all protein"), R.pt, null],
       ],
-      prov: (v) => (fr ? `Provisoire, sur le fichier reçu : ${pct(v, lang)}` : `Provisional, on the file received: ${pct(v, lang)}`),
+      prov: () => (fr ? `Sur le fichier reçu, ${pct(HELD, lang)} des ventes alimentaires` : `On the file received, ${pct(HELD, lang)} of food sales`),
       phd: (v) => (fr ? `Planetary Health Diet : ${pct(v, lang, 0)}` : `Planetary Health Diet: ${pct(v, lang, 0)}`),
     },
     scope: {
@@ -219,25 +216,6 @@ function words(lang) {
         : `Protein Tracker counts protein: pasta and bread make Plant-based non-core the ${ord} group.`,
       source: fr ? `Onglet Protein Tracker du classeur. Périmètre : ${n} produits, toute l'alimentation. Niveau B : ${levelB.length} produit.`
         : `Protein Tracker tab of the workbook. Scope: ${n} products, all food. Level B: ${levelB.length} product.`,
-    },
-    final: {
-      eyebrow: fr ? "Ratio final" : "Final ratio",
-      title: fr ? "Du fichier reçu à toutes vos ventes" : "From the file received to all your sales",
-      sub: fr ? `Le fichier contient ${pct(HELD, lang)} de vos ventes alimentaires : chaque rayon est étiré par la part de ses ventes qu'il contient, d'après votre questionnaire de couverture.`
-        : `The file holds ${pct(HELD, lang)} of your food sales: each department is stretched by the share of its sales it holds, from your coverage questionnaire.`,
-      covTitle: fr ? "Questionnaire de couverture · part des ventes de chaque rayon dans le fichier" : "Coverage questionnaire · share of each department's sales in the file",
-      head: fr ? ["", "Sur le fichier", "Toutes les ventes"] : ["", "On the file", "All sales"],
-      rows: [
-        ["WWF · " + (fr ? "aliments riches en protéines (FG1)" : "Protein-Rich Foods (FG1)"), R.fg1, F.fg1],
-        ["WWF · " + (fr ? "produits laitiers et alternatives (FG2)" : "Dairy and Dairy Alternatives (FG2)"), R.fg2, F.fg2],
-        ["WWF · " + (fr ? "toute l'alimentation" : "whole diet"), R.diet, F.diet],
-        ["Protein Tracker · " + (fr ? "toutes les protéines" : "all protein"), R.pt, F.pt],
-      ],
-      keyTitle: fr ? "Le point clé" : "The key point",
-      key: fr ? "Les comptoirs de boucherie, de charcuterie et de fromage et la boulangerie faite en magasin manquent au fichier : étirer ces rayons pèse sur FG1, où les comptoirs sont surtout animaux. Chaque rayon garde sa propre part végétale ; seul son poids change."
-        : "The butchery, deli and cheese counters and the in-store bakery are missing from the file: stretching those departments weighs on FG1, where the counters are mostly animal. Each department keeps its own plant share; only its weight changes.",
-      takeaway: fr ? "Le ratio provisoire n'est jamais écrasé : les deux sont livrés côte à côte, avec le classeur d'ajustement." : "The provisional ratio is never overwritten: both are delivered side by side, with the scope adjustment workbook.",
-      source: fr ? "Questionnaire de couverture retourné par Harbour Market. En dessous de 80 % des ventes alimentaires dans le fichier, aucun ratio n'est publié." : "Coverage questionnaire returned by Harbour Market. Below 80% of the food sales in the file, no ratio is published.",
     },
     levers: {
       eyebrow: fr ? "Les leviers" : "The levers",
@@ -334,8 +312,8 @@ function report(lang) {
 <div class="who"><b>${esc(C.who)}</b></div>
 <p style="position:absolute;left:56px;bottom:26px;font-size:10.5px;color:var(--faint);max-width:600px">${esc(CREDIT[lang])}</p></div>
 <div class="r"><div class="eyebrow" style="color:#9A4A1E;margin-bottom:24px">${esc(C.glance)}</div>
-${C.k.map(([m, v, ref, prov]) => `<div class="glance"><span class="m">${esc(m)}</span><b class="num">${pct(v, lang)}</b>
-<div class="gauge" style="background:rgba(21,27,30,0.12)"><i style="width:${v * 100}%"></i>${ref ? `<s style="left:${ref * 100}%"></s>` : ""}</div><small>${esc(C.prov(prov))}${ref ? ` · ${esc(C.phd(ref))}` : ""}</small></div>`).join("")}
+${C.k.map(([m, v, ref]) => `<div class="glance"><span class="m">${esc(m)}</span><b class="num">${pct(v, lang)}</b>
+<div class="gauge" style="background:rgba(21,27,30,0.12)"><i style="width:${v * 100}%"></i>${ref ? `<s style="left:${ref * 100}%"></s>` : ""}</div><small>${esc(C.prov())}${ref ? ` · ${esc(C.phd(ref))}` : ""}</small></div>`).join("")}
 </div></section>`;
 
   const S = W.scope;
@@ -365,20 +343,9 @@ ${SUBS.map(({ group, subs }) => `<div style="display:flex;align-items:center;gap
 </div>
 <div class="key" style="margin-top:16px"><b>${esc(Pt.keyTitle)}</b>${esc(Pt.key)}</div>`, Pt.takeaway, Pt.source);
 
-  const Fi = W.final;
-  const depts = Object.keys(COV);
-  const finalPage = frame(lang, 5, Fi.eyebrow, `<h1 class="disp">${esc(Fi.title)}</h1><p class="sub">${esc(Fi.sub)}</p>
-<div class="body" style="grid-template-columns:1fr 1fr">
-<div class="card" style="padding:14px 22px"><div class="eyebrow" style="margin-bottom:4px">${esc(Fi.covTitle)}</div>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:0 26px">${depts.map((d) => `<div style="display:grid;grid-template-columns:120px 1fr 40px;gap:8px;align-items:center;margin-top:5px;font-size:11.5px"><span>${esc(lang === "fr" ? DEPT_FR[d] : d)}</span><div class="bar" style="height:7px"><i style="width:${COV[d] * 100}%;background:${COV[d] < 0.85 ? "var(--animal)" : "var(--plant-2)"}"></i></div><b class="num" style="text-align:right">${pct(COV[d], lang, 0)}</b></div>`).join("")}</div></div>
-<div class="card" style="padding:10px 22px"><div style="display:grid;grid-template-columns:1fr 100px 110px;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)" class="eyebrow">${Fi.head.map((h, i) => `<span style="${i ? "text-align:right" : ""}">${esc(h)}</span>`).join("")}</div>
-${Fi.rows.map(([n, a, b]) => `<div style="display:grid;grid-template-columns:1fr 100px 110px;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center;font-size:13.5px"><b>${esc(n)}</b><span class="num" style="text-align:right;color:var(--muted)">${pct(a, lang)}</span><b class="disp num" style="text-align:right;font-size:24px;text-transform:none;color:var(--plant)">${pct(b, lang)}</b></div>`).join("")}</div>
-</div>
-<div class="key" style="margin-top:16px"><b>${esc(Fi.keyTitle)}</b>${esc(Fi.key)}</div>`, Fi.takeaway, Fi.source);
-
   const L = W.levers;
   const cell = (from, to) => `<span class="num" style="color:var(--muted)">${pct(from, lang)}</span> → <b class="num">${pct(to, lang)}</b> <span class="chip" style="background:var(--green-soft);color:var(--plant)">${pts(to - from, lang)}</span>`;
-  const levers = frame(lang, 6, L.eyebrow, `<h1 class="disp">${esc(L.title)}</h1><p class="sub">${esc(L.sub)}</p>
+  const levers = frame(lang, 5, L.eyebrow, `<h1 class="disp">${esc(L.title)}</h1><p class="sub">${esc(L.sub)}</p>
 <div class="card" style="margin-top:24px;padding:8px 24px">
 <div style="display:grid;grid-template-columns:1fr 300px 300px;gap:18px;padding:12px 0;border-bottom:1px solid var(--line)" class="eyebrow">${L.head.map((h) => `<span>${esc(h)}</span>`).join("")}</div>
 ${SCEN.map((s) => `<div style="display:grid;grid-template-columns:1fr 300px 300px;gap:18px;padding:16px 0;border-bottom:1px solid var(--line);align-items:center;font-size:14.5px"><b>${esc(L.rows[s.id])}</b><span><span style="font-size:11px;font-weight:700;color:var(--muted);margin-right:8px">${L.wwfName[s.wwf]}</span>${cell(R[s.wwf], s.r[s.wwf])}</span><span>${cell(R.pt, s.r.pt)}</span></div>`).join("")}
@@ -386,7 +353,7 @@ ${SCEN.map((s) => `<div style="display:grid;grid-template-columns:1fr 300px 300p
 </div>
 <div class="key" style="margin-top:16px"><b>${esc(L.keyTitle)}</b>${esc(L.key)}</div>`, L.takeaway, L.source);
 
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><style>${CSS}${REPORT_CSS}</style></head><body>${cover}${scope}${wwf}${pt}${finalPage}${levers}</body></html>`;
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><style>${CSS}${REPORT_CSS}</style></head><body>${cover}${scope}${wwf}${pt}${levers}</body></html>`;
 }
 
 // ------------------------------------------------------------ the same report as a deck model, for the Google Slides version
@@ -395,12 +362,12 @@ function deck(lang) {
   const fr = lang === "fr";
   const W = words(lang);
   const foot = (i, source) => ({ source, page: `Altera · ${W.reportName} · ${i} / ${PAGES}`, credit: CREDIT[lang], date: DATE[lang] });
-  const C = W.cover, S = W.scope, Wf = W.wwf, Pt = W.pt, Fi = W.final, L = W.levers;
+  const C = W.cover, S = W.scope, Wf = W.wwf, Pt = W.pt, L = W.levers;
   const maxS = Math.max(...Object.values(R.bySub));
   return {
     title: fr ? "Harbour Market · Rapport d'analyse" : "Harbour Market · Insights report",
     cover: { eyebrow: C.eyebrow, title: C.title, sub: C.sub, who: C.who, credit: CREDIT[lang], glance: C.glance,
-      items: C.k.map(([m, v, ref, prov]) => ({ m, value: pct(v, lang), frac: v, ref, small: `${C.prov(prov)}${ref ? ` · ${C.phd(ref)}` : ""}` })) },
+      items: C.k.map(([m, v, ref]) => ({ m, value: pct(v, lang), frac: v, ref, small: `${C.prov()}${ref ? ` · ${C.phd(ref)}` : ""}` })) },
     scope: { eyebrow: S.eyebrow, title: S.title, sub: S.sub, cards: S.cards.map(([big, txt]) => ({ big, txt })), fixesTitle: S.fixesTitle,
       fixes: S.fixes.map(([p, txt]) => ({ p, txt })), takeaway: S.takeaway, foot: foot(2, S.source) },
     wwf: { eyebrow: Wf.eyebrow, title: Wf.title, sub: Wf.sub,
@@ -414,15 +381,11 @@ function deck(lang) {
       subTitle: Pt.subTitle,
       subs: SUBS.map(({ group, subs }) => ({ id: group, name: CLASS[group], items: subs.filter((k) => R.bySub[k]).map((k) => ({ name: SUB_NAME[lang][k], t: t(R.bySub[k], lang), pct: pct(R.bySub[k] / R.prot, lang, 0), frac: R.bySub[k] / maxS })) })),
       keyTitle: Pt.keyTitle, key: Pt.key, takeaway: Pt.takeaway, foot: foot(4, Pt.source) },
-    final: { eyebrow: Fi.eyebrow, title: Fi.title, sub: Fi.sub, covTitle: Fi.covTitle,
-      covs: Object.keys(COV).map((d) => ({ name: fr ? DEPT_FR[d] : d, frac: COV[d], pct: pct(COV[d], lang, 0), low: COV[d] < 0.85 })),
-      head: Fi.head, rows: Fi.rows.map(([n, a, b]) => ({ name: n, a: pct(a, lang), b: pct(b, lang) })),
-      keyTitle: Fi.keyTitle, key: Fi.key, takeaway: Fi.takeaway, foot: foot(5, Fi.source) },
     levers: { eyebrow: L.eyebrow, title: L.title, sub: L.sub, head: L.head,
       rows: SCEN.map((x) => ({ label: L.rows[x.id], wwfName: L.wwfName[x.wwf], wFrom: pct(R[x.wwf], lang), wTo: pct(x.r[x.wwf], lang), wPts: pts(x.r[x.wwf] - R[x.wwf], lang),
         pFrom: pct(R.pt, lang), pTo: pct(x.r.pt, lang), pPts: pts(x.r.pt - R.pt, lang) })),
       today: [L.today, `FG1 ${pct(R.fg1, lang)} · FG2 ${pct(R.fg2, lang)}`, pct(R.pt, lang)],
-      keyTitle: L.keyTitle, key: L.key, takeaway: L.takeaway, foot: foot(6, L.source) },
+      keyTitle: L.keyTitle, key: L.key, takeaway: L.takeaway, foot: foot(5, L.source) },
   };
 }
 
@@ -447,7 +410,7 @@ function statement(lang) {
     ]) + `<table><thead><tr><th>${fr ? "Hors périmètre" : "Out of scope"}</th><th>WWF</th><th>Protein Tracker</th><th>${fr ? "Motif" : "Reason"}</th></tr></thead><tbody>${out.map((p) => `<tr><td class="mono">${esc(lang === "fr" ? p.fr.till_label : p.raw.till_label)}</td><td>${fr ? "exclu" : "out"}</td><td>${p.res.inPt ? (fr ? "inclus" : "in") : (fr ? "exclu" : "out")}</td><td>${esc(why[p.res.excl])}</td></tr>`).join("")}</tbody></table>`),
     sec(fr ? "2. Approche produit par produit" : "2. Product-level approach", li([
       fr ? "Chaque produit est classé individuellement, par son code-barres : produit simple ou composé, groupe d'aliments FG1 à FG7, origine végétale ou animale, sous-groupe ; les composés par catégorie (viande, produits de la mer, végétarien, végétalien)." : "Every product is classified individually, by its barcode: whole or composite, food group FG1 to FG7, plant or animal origin, sub-group; composites by category (meat-based, seafood-based, vegetarian, vegan).",
-      fr ? `Sources de classement : base de référence Altera (${rt("reference")}), puis modèle de langage (${rt("model")}), chaque champ validé contre le vocabulaire autorisé. Classement validé par un relecteur Altera avant tout calcul : plus gros produits, meilleures ventes et cas difficiles, puis produits tirés au hasard.` : `Classification sources: Altera reference database (${rt("reference")}), then the language model (${rt("model")}), every field validated against the allowed vocabulary. Validated by an Altera reviewer before any calculation: largest products, best sellers and hard cases, then products drawn at random.`,
+      fr ? `Sources de classement : base de référence Altera (${rt("reference")}), puis modèle de langage (${rt("model")}), chaque champ validé contre le vocabulaire autorisé. Les cas difficiles et les plus gros produits sont relus une seconde fois par IA. L'exactitude est mesurée à la main, ligne par ligne, sur un échantillon de contrôle scellé avant la revue : 300 à 500 produits tirés au hasard, les 100 produits les plus lourds en tonnes de protéines et les 3 meilleures ventes de chaque catégorie.` : `Classification sources: Altera reference database (${rt("reference")}), then the language model (${rt("model")}), every field validated against the allowed vocabulary. Hard cases and the largest products are read a second time by AI. Accuracy is measured by hand, row by row, on a control sample sealed before review: 300 to 500 products drawn at random, the 100 heaviest products in tonnes of protein and the 3 best sellers of every category.`,
       fr ? "Règles appliquées par l'assembleur : aucun groupe d'aliments sur un composé, sous-groupes en FG1, FG2, FG3 et FG5 seulement, facteur laitier ×10 réservé au fromage (1 produit)." : "Rules applied by the assembler: no food group on a composite, sub-groups only in FG1, FG2, FG3 and FG5, dairy factor ×10 reserved for cheese (1 product).",
     ])),
     sec(fr ? "3. Données utilisées" : "3. Data used", li([
@@ -460,7 +423,7 @@ function statement(lang) {
       fr ? "Volumes réels fournis par le distributeur : unités vendues aux consommateurs sur douze mois. Aucun volume estimé." : "Real volumes supplied by the retailer: consumer units sold over twelve months. No volume estimated.",
       fr ? `Masse vendue = unités × poids net qualifié : ${t(R.mass, lang, 0)} sur le périmètre Protein Tracker. ${dW ? "Un poids net manquant est resté vide à votre demande : ce produit n'entre pas dans les tonnes." : "Un poids net manquant a été lu sur le libellé caisse (0,175 kg)."}` : `Mass sold = units × qualified net weight: ${t(R.mass, lang, 0)} on the Protein Tracker scope. ${dW ? "One missing net weight was left empty at your request: that product is left out of the tonnes." : "One missing net weight was read from the till label (0.175 kg)."}`,
       fr ? `Anomalies tranchées avant calcul : une liste d'ingrédients d'un autre produit (${dIng ? "conservée" : "remplacée par code-barres"}), un poids net manquant (${dW ? "laissé vide" : "lu sur le libellé caisse"}), une teneur saisie par paquet (${dP ? "conservée telle que déclarée" : "remplacée par CIQUAL"}). L'onglet Data du classeur porte la source de chaque teneur.` : `Anomalies decided before calculation: an ingredient list of another product (${dIng ? "kept as received" : "replaced by barcode"}), a missing net weight (${dW ? "left empty" : "read from the till label"}), a content entered per pack (${dP ? "kept as declared" : "replaced from CIQUAL"}). The workbook's Data tab carries the source of every content.`,
-      fr ? `Ratio final : le questionnaire de couverture indique que le fichier contient ${pct(HELD, lang)} des ventes alimentaires (minimum 80 %) ; chaque rayon est étiré par sa couverture. Ratios provisoire et final livrés côte à côte.` : `Final ratio: the coverage questionnaire shows the file holds ${pct(HELD, lang)} of the food sales (minimum 80%); each department is stretched by its coverage. Provisional and final ratios are delivered side by side.`,
+      fr ? `Couverture : selon le distributeur, le fichier contient ${pct(HELD, lang)} de ses ventes alimentaires (minimum 80 % pour une évaluation). Les ratios sont calculés sur le fichier tel que reçu.` : `Coverage: the retailer reports that the file holds ${pct(HELD, lang)} of its food sales (minimum 80% for an assessment). The ratios are calculated on the file as received.`,
       fr ? `Hypothèses de travail ouvertes : ${declinedN ? `${declinedN} valeur${declinedN > 1 ? "s" : ""} conservée${declinedN > 1 ? "s" : ""} telle${declinedN > 1 ? "s" : ""} que reçue${declinedN > 1 ? "s" : ""}, à confirmer avec le distributeur.` : "aucune."}` : `Open working assumptions: ${declinedN ? `${declinedN} value${declinedN > 1 ? "s" : ""} kept as received, to confirm with the retailer.` : "none."}`,
     ])),
   ].join("");

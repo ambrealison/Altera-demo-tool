@@ -321,7 +321,7 @@ def build(model: dict, out: Path) -> None:
     prs.slide_width, prs.slide_height = px(W), px(H)
     prs.core_properties.title = model["title"]
     prs.core_properties.author = "Altera"
-    for make, key in ((cover, "cover"), (scope, "scope"), (wwf, "wwf"), (pt, "pt"), (final, "final"), (levers, "levers")):
+    for make, key in ((cover, "cover"), (scope, "scope"), (wwf, "wwf"), (pt, "pt"), (levers, "levers")):
         make(prs, model[key])
     prs.save(out)
 

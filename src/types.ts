@@ -51,7 +51,7 @@ export interface Result {
   enrich?: { off: "found" | "no_figure"; added: ("ingredients" | "weight" | "protein")[] };
   /** The composition tables a reader went to: [food name, protein g/100 g]; off: the Open Food Facts figure. */
   tables?: { nevo?: [string, number]; ciqual?: [string, number]; off?: number };
-  /** The model's first answer, before the expert review corrected it. */
+  /** The model's first answer (its confidence is the one shown). */
   first?: { wwf: Result["wwf"]; pt: PtClass; conf: number };
 }
 

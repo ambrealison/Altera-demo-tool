@@ -274,7 +274,7 @@ table.data.v-classify td .pn { max-width: 250px; }
 table.data.v-classify td .chip { font-size: 11px; padding: 3px 8px; }
 table.data.v-classify td, table.data.v-classify th { padding-left: 7px; padding-right: 7px; }
 
-/* nine steps: databases, expert review, final ratio */
+/* steps: databases, coverage */
 .grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .stat.round > span:last-child { display: flex; flex-direction: column; align-items: flex-start; }
 .checks.flat { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 26px; }
@@ -285,6 +285,9 @@ table.data.v-enrich td .chip { font-size: 11px; }
 .crow .num { text-align: right; color: var(--muted); }
 .covbar { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 10px; align-items: center; }
 .covbar b { text-align: right; font-variant-numeric: tabular-nums; font-size: 12.5px; }
+.cov2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 22px; }
+.cov2 .crow { grid-template-columns: 112px minmax(0, 1fr); padding: 4px 0; font-size: 12.5px; }
+@media (max-width: 1280px) { .cov2 { grid-template-columns: minmax(0, 1fr); } }
 .held { margin-top: 12px; font-size: 13.5px; display: flex; align-items: center; gap: 8px; transition: opacity .5s; }
 .frow3 { display: grid; grid-template-columns: minmax(0, 1fr) 90px 90px; gap: 12px; align-items: center; padding: 10px 0; font-size: 13.5px; border-bottom: 1px solid var(--line-2); }
 .frow3 > :not(:first-child) { text-align: right; }

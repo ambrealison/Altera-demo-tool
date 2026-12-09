@@ -49,19 +49,17 @@ export function productsFor(d: Decisions): (Product & { key: string })[] {
   });
 }
 
-/** The report opens as Google Slides and the two workbooks as Google Sheets, prepared for each combination of
- *  decisions (src/data/google.json, built by scripts/build_slides.py and uploaded to Drive); the line-level file
+/** The report opens as Google Slides, prepared for each combination of decisions (src/data/google.json, built by
+ *  scripts/build_slides.py and uploaded to Drive), and the workbook as Dexter's Google Sheet; the line-level file
  *  and the scope statement are downloaded. */
 const slides = (id: string) => `https://docs.google.com/presentation/d/${id}/edit?usp=sharing`;
-const sheets = (id: string) => `https://docs.google.com/spreadsheets/d/${id}/edit?usp=sharing`;
 export const downloads = (d: Decisions) => {
   const key = variantKey(d);
   const v = `downloads/${key}`;
-  const g = (google.variants as Record<string, { report: Record<Lang, string>; workbook: string; adjust: string }>)[key];
+  const g = (google.variants as Record<string, { report: Record<Lang, string> }>)[key];
   return {
     report: { en: slides(g.report.en), fr: slides(g.report.fr) },
     workbook: "https://docs.google.com/spreadsheets/d/1jxswP0s-XHCll_IQSgvlk0IpZSJFkTTw94ybYhLAnBU/edit?gid=445497514#gid=445497514",
-    adjust: sheets(g.adjust),
     csv: `${v}/HarbourMarket_products.csv`,
     scope: { en: `${v}/HarbourMarket_Scope_Statement_EN.pdf`, fr: `${v}/HarbourMarket_Scope_Statement_FR.pdf` },
   };
@@ -116,7 +114,7 @@ export const PT_SUBS: { group: PtClass; subs: PtSub[] }[] = [
   { group: "animal_core", subs: ["milk_yoghurts", "red_meat", "poultry", "eggs", "fish_seafood", "cheese", "other_animal"] },
 ];
 
-/** factor: 1 for the provisional ratio (the file received); 1 / coverage of the department for the final ratio. */
+/** The ratios on the file received. No extrapolation to the sales the file does not hold. */
 function compute(products: (Product & { key: string })[], factor: (p: Product) => number = () => 1) {
   const inPt = products.filter((p) => p.res.inPt);
   const inWwf = products.filter((p) => p.res.inWwf);
@@ -157,9 +155,8 @@ function compute(products: (Product & { key: string })[], factor: (p: Product) =
 const stretch = (p: Product) => 1 / (COVERAGE[p.raw.department] ?? 1);
 export type Results = ReturnType<typeof compute>;
 export const resultsFor = (d: Decisions): Results => compute(productsFor(d));
-/** The final ratio: every department stretched by its coverage. */
-export const finalFor = (d: Decisions): Results => compute(productsFor(d), stretch);
-/** The share of the food sales the file holds, by weight: below 80 %, no protein assessment. */
+/** The share of the food sales the file holds, by weight, from the coverage the retailer reports: below 80 %, no
+ *  protein assessment. Only the share is shown; no ratio is extrapolated from it. */
 export const heldFor = (d: Decisions) => {
   const inPt = productsFor(d).filter((p) => p.res.inPt);
   return inPt.reduce((a, p) => a + kg(p), 0) / inPt.reduce((a, p) => a + kg(p) * stretch(p), 0);

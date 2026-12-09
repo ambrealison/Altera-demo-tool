@@ -12,8 +12,6 @@ interface Props {
   marks: Set<string>;
   busy: boolean;
   decisions: Decisions;
-  /** The expert review is done: the classification shows the validated answers. */
-  reviewed?: boolean;
 }
 
 const anomalyOf = (row: number) => ANOMALIES.find((a) => a.row === row);
@@ -21,7 +19,7 @@ const Wait = ({ busy }: { busy: boolean }) => (busy ? <span className="dots"><i 
 const short = (s: string, n = 26) => (s.length > n ? `${s.slice(0, n).trimEnd()}…` : s);
 
 /** The catalogue, row by row, showing what the engine has found so far. */
-export function RowsTable({ view, lang, marks, busy, decisions, reviewed }: Props) {
+export function RowsTable({ view, lang, marks, busy, decisions }: Props) {
   const L = T[lang];
   const C = L.cols;
   const empty = <td className="empty">{L.emptyCell}</td>;
@@ -108,10 +106,9 @@ export function RowsTable({ view, lang, marks, busy, decisions, reviewed }: Prop
     if (view === "classify") {
       const shown = marks.has(`cls:${i}`);
       if (!s.inPt) return outRow(i, name, 5);
-      const first = !reviewed && s.first ? s.first : null;
-      const wwf = first ? first.wwf : s.wwf;
-      const pt = first ? first.pt : s.pt!;
-      const sub = first ? null : s.ptSub;
+      const wwf = s.wwf;
+      const pt = s.pt!;
+      const sub = s.ptSub;
       const wwfChip = !wwf ? <span className="chip">{L.excludedA}</span>
         : wwf.struct === "composite" ? <span className="chip composite">{L.composite} · {L.cats[wwf.cat!]}</span>
         : <span className={`chip ${wwf.origin}`}>{wwfText({ ...p, res: { ...s, wwf } }, lang, false)} · {L.origin[wwf.origin!]}</span>;
@@ -123,14 +120,13 @@ export function RowsTable({ view, lang, marks, busy, decisions, reviewed }: Prop
             <td>{wwfChip}</td>
             <td><span className={`chip ${pt}`}><i />{L.classes[pt]}</span></td>
             <td>{sub ? <span className="muted">{L.subs[sub]}</span> : null}</td>
-            <td className="conf">{reviewed && s.first ? <span className="chip warn">{L.correctedAtReview}</span>
-              : s.route === "model" ? fmtNum((s.first ?? s).conf, lang, 2) : <span className="chip ghosted">{lang === "fr" ? "connu" : "known"}</span>}</td>
+            <td className="conf">{s.route === "model" ? fmtNum((s.first ?? s).conf, lang, 2) : <span className="chip ghosted">{lang === "fr" ? "connu" : "known"}</span>}</td>
           </> : <><td className="wait"><Wait busy={busy} /></td><td className="wait" /><td className="wait" /><td className="wait" /><td className="wait" /></>}
         </tr>
       );
     }
 
-    // split: on the validated classes, protein content known since the databases step
+    // split: on the classes, protein content known since the databases step
     if (!s.inPt) return outRow(i, name, 3);
     const split = marks.has(`split:${i}`);
     const keptProt = a?.id === "protein" && d === "declined";
