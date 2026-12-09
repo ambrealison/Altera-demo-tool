@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { AnomalyId, Decision, Decisions, Lang } from "./types";
-import { STEP_IDS, T, dept, fill, type StepId } from "./i18n";
-import { ANOMALIES, ANOMALY_ORDER, BOOKING_URL, COLUMN_NAMES, COVERAGE, DEMO_FILES, DEPARTMENTS, IN_PT, N, PHD, PRODUCTS, PT_CLASSES, PT_SUBS, FOOD_GROUPS, delimiterOf, downloads, fmtNum, fmtPct, heldFor, isDemoFile, productsFor, resultsFor, tillLabel } from "./data";
+import { STEP_IDS, T, fill, type StepId } from "./i18n";
+import { ANOMALIES, ANOMALY_ORDER, BOOKING_URL, COLUMN_NAMES, DEMO_FILES, IN_PT, N, PHD, PRODUCTS, PT_CLASSES, PT_SUBS, FOOD_GROUPS, delimiterOf, downloads, fmtNum, fmtPct, isDemoFile, productsFor, resultsFor, tillLabel } from "./data";
 import { useRunner } from "./runner";
 import { CLASSIFY_CHECKS, DELIVER_CHECKS, DELIVER_TOTAL, FILE_WINDOWS, FILL, SPLIT_CHECKS, TABLE_ROWS, checksScript, classifyScript, deliverScript, enrichScript, importScript, ratiosScript, splitScript, type Script } from "./engine";
 import { RowsTable } from "./Table";
@@ -127,7 +127,6 @@ export default function App() {
                 </button>
               );
             })}
-            <div className="credit">{L.credit}</div>
           </aside>
 
           <main className="main">
@@ -270,16 +269,13 @@ function ChecksPanel({ lang, marks, busy }: { lang: Lang; marks: Set<string>; bu
             </div>
           ))}
         </div>
-        <div style={{ display: "grid", gap: 14, alignContent: "start" }}>
-          <div className="card">
-            <div className="ctitle">{L.scope}</div>
-            <div className="funnel">
-              <div className="fun"><span>{L.received}</span><span className="bar"><i style={{ width: scope ? "100%" : 0, background: "var(--ink)" }} /></span><b>{scope ? N : ""}</b></div>
-              <div className="fun"><span>{L.wwfScope}</span><span className="bar"><i style={{ width: scope ? `${(100 * inWwf) / N}%` : 0, background: "var(--comp)" }} /></span><b>{scope ? inWwf : ""}</b></div>
-              <div className="fun"><span>{L.ptScope}</span><span className="bar"><i style={{ width: scope ? `${(100 * IN_PT.length) / N}%` : 0, background: "var(--green)" }} /></span><b>{scope ? IN_PT.length : ""}</b></div>
-            </div>
+        <div className="card">
+          <div className="ctitle">{L.scope}</div>
+          <div className="funnel">
+            <div className="fun"><span>{L.received}</span><span className="bar"><i style={{ width: scope ? "100%" : 0, background: "var(--ink)" }} /></span><b>{scope ? N : ""}</b></div>
+            <div className="fun"><span>{L.wwfScope}</span><span className="bar"><i style={{ width: scope ? `${(100 * inWwf) / N}%` : 0, background: "var(--comp)" }} /></span><b>{scope ? inWwf : ""}</b></div>
+            <div className="fun"><span>{L.ptScope}</span><span className="bar"><i style={{ width: scope ? `${(100 * IN_PT.length) / N}%` : 0, background: "var(--green)" }} /></span><b>{scope ? IN_PT.length : ""}</b></div>
           </div>
-          <Coverage lang={lang} marks={marks} />
         </div>
       </div>
       <div style={{ marginTop: 14 }}><RowsTable view="checks" lang={lang} marks={marks} busy={busy} decisions={{}} /></div>
@@ -412,39 +408,13 @@ function RatiosPanel({ lang, marks, decisions }: { lang: Lang; marks: Set<string
   );
 }
 
-// ------------------------------------------------------------ coverage, as the retailer reports it (no extrapolation)
-function Coverage({ lang, marks }: { lang: Lang; marks: Set<string> }) {
-  const L = T[lang];
-  const held = heldFor({});
-  return (
-    <div className="card" style={{ opacity: marks.has("q:back") ? 1 : 0.35, transition: "opacity .5s" }}>
-      <div className="ctitle">{L.questionnaire}</div>
-      <div className="cov2">
-        {DEPARTMENTS.map((d) => {
-          const on = marks.has(`cov:${d}`);
-          const c = COVERAGE[d];
-          return (
-            <div className="crow" key={d}>
-              <span>{dept(d, lang)}</span>
-              <span className="covbar"><span className="track"><i style={{ width: on ? `${c * 100}%` : 0, background: c < 0.85 ? "var(--animal)" : "var(--green-2)" }} /></span><b>{on ? fmtPct(c, lang, 0) : ""}</b></span>
-            </div>
-          );
-        })}
-      </div>
-      <div className="held" style={{ opacity: marks.has("held") ? 1 : 0 }}>
-        <span className="chip ok">✓</span> {fill(L.held, { v: fmtPct(held, lang) })} <span className="muted">· {L.minHeld}</span>
-      </div>
-    </div>
-  );
-}
-
 // ------------------------------------------------------------ 7 · deliverables
 function DeliverPanel({ lang, st, marks, progress, decisions }: { lang: Lang; st: Status; marks: Set<string>; progress: number; decisions: Decisions }) {
   const L = T[lang];
   const D = downloads(decisions);
-  const icons = [I.report, I.sheet, I.table, I.doc];
-  const hrefs = [D.report[lang], D.workbook, D.csv, D.scope[lang]];
-  const online = [true, true, false, false];        // Google Slides and Google Sheets open in a new tab
+  const icons = [I.report, I.sheet, I.table];
+  const hrefs = [D.report[lang], D.workbook, D.csv];
+  const online = [true, true, false];        // Google Slides and Google Sheets open in a new tab
   const total = DELIVER_TOTAL;
   return (
     <>

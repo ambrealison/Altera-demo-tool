@@ -176,9 +176,6 @@ REVIEW = {
     "lookalikes": ["lentils"],
     "accuracy": ["tuna", "camembert", "yogurt", "lentils", "oat_drink", "bread", "oats", "lays"],
 }
-# The coverage questionnaire: the share of each department's sales the file holds (counters and in-store bakery are not in it)
-COVERAGE = {"Butchery": 0.70, "Poultry": 0.90, "Deli": 0.75, "Grocery": 0.98, "Dairy": 0.97, "Cheese": 0.80, "Plant-based": 1.0,
-            "Bakery": 0.60, "Breakfast": 0.98, "Snacks": 0.97, "Ready meals": 0.92, "Frozen": 0.95, "Drinks": 0.95, "Beer & wine": 0.93}
 
 # what the retailer's file leaves empty, on purpose
 NO_INGREDIENTS = {"beef_mince", "chicken", "tuna", "eggs", "camembert", "milk", "butter", "oil", "almonds", "peas", "oats", "mash", "pizza", "lotus"}
@@ -302,7 +299,7 @@ out_csv = demo / "harbour_market_catalogue.csv"
 out_json = ROOT / "src" / "data" / "catalogue.json"
 out_json.parent.mkdir(parents=True, exist_ok=True)
 out_json.write_text(json.dumps({"columns": cols, "fr": {"columns": [COLS_FR[c] for c in cols], "segments": SEG_FR, "departments": DEPT_FR},
-                                "products": products, "anomalies": anomalies, "review": REVIEW, "coverage": COVERAGE}, ensure_ascii=False, indent=1))
+                                "products": products, "anomalies": anomalies, "review": REVIEW}, ensure_ascii=False, indent=1))
 
 # a first look at the ratios, to check the story holds
 tot = pl = 0
@@ -314,12 +311,3 @@ for p in products:
 print(f"  {len(products)} rows, {len(anomalies)} anomalies · protein {tot/1000:.1f} t · PT plant share {pl/tot:.1%}")
 print(f"  -> {out_csv.relative_to(ROOT)}, public/demo/catalogue_harbour_market.csv, {out_json.relative_to(ROOT)}")
 
-# the coverage questionnaire: the file must hold at least 80 % of the food sales, by weight
-mass = {d: 0.0 for d in COVERAGE}
-for p in products:
-    r = p["res"]
-    if r["inPt"]: mass[p["raw"]["department"]] += int(p["raw"]["units_sold_12m"]) * r["weightKg"]
-assert set(mass) == {p["raw"]["department"] for p in products if p["res"]["inPt"]}
-held = sum(mass.values()) / sum(m / COVERAGE[d] for d, m in mass.items())
-assert held >= 0.8, held
-print(f"  coverage questionnaire: the file holds {held:.1%} of the food sales")

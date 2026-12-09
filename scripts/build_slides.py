@@ -4,7 +4,7 @@
 
 Reads scripts/out/slides/<variant>_<lang>.json, the deck model scripts/build_documents.mjs writes
 from the same figures and words as the PDF, and writes scripts/out/slides/<variant>_<lang>.pptx:
-six 16:9 slides, real text in Archivo Black and Inter (both Google fonts), bars drawn as shapes.
+thirteen 16:9 slides, real text in Archivo Black and Inter (both Google fonts), bars drawn as shapes.
 Uploaded to Google Drive, each file is converted to Google Slides; the app links to those
 (src/data/google.json).
 """
@@ -157,7 +157,7 @@ def card(sl: Slide, x, y, w, h, fill=C["white"], line=C["line"]):
     sl.rect(x, y, w, h, fill, line=line, radius=18)
 
 
-# ------------------------------------------------------------ the six slides
+# ------------------------------------------------------------ the slides
 def cover(prs, m):
     sl = Slide(prs)
     sl.rect(896, 0, W - 896, H, C["peach"])
@@ -262,33 +262,49 @@ def pt(prs, m):
     key_point(sl, 508, m["keyTitle"], m["key"])
 
 
-def final(prs, m):
+def analysis(prs, m):
+    """One of the eight pages on the protein split: optional figures, then rows of bars, then the key point."""
     sl = Slide(prs)
     frame(sl, m, m["takeaway"], m["foot"])
-    cw = (X1 - X0 - 16) / 2
-    card(sl, X0, 222, cw, 264)
-    sl.text(X0 + 22, 236, cw - 44, 34, m["covTitle"], **EYEBROW)
-    half = (len(m["covs"]) + 1) // 2
-    colw = (cw - 44 - 24) / 2
-    for i, c in enumerate(m["covs"]):
-        cx = X0 + 22 + (i // half) * (colw + 24)
-        y = 278 + (i % half) * 27
-        sl.text(cx, y, 116, 20, c["name"], size=11.5, anchor=MSO_ANCHOR.MIDDLE)
-        sl.bar(cx + 118, y + 7, colw - 166, 7, c["frac"], C["animal"] if c["low"] else C["plant2"])
-        sl.text(cx + colw - 44, y, 44, 20, c["pct"], size=11.5, bold=True, color=C["ink"], align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.MIDDLE)
-    x = X0 + cw + 16
-    card(sl, x, 222, cw, 264)
-    for j, h in enumerate(m["head"]):
-        if h:
-            sl.text(x + cw - 252 + (j - 1) * 126, 240, 104, 16, h, **{**EYEBROW, "track": 0.1}, align=PP_ALIGN.RIGHT)
-    sl.hline(x + 22, 264, cw - 44)
+    y = 222
+    if m.get("kpis"):
+        n = len(m["kpis"])
+        cw = (X1 - X0 - 16 * (n - 1)) / n
+        fills = (C["greenSoft"], C["peachSoft"], C["white"])
+        for i, (big, txt) in enumerate(m["kpis"]):
+            x = X0 + i * (cw + 16)
+            card(sl, x, y, cw, 92, fill=fills[i], line=None if i < 2 else C["line"])
+            sl.text(x + 22, y + 10, cw - 44, 44, big, font=DISPLAY, size=30, color=C["peachInk"] if i == 1 else C["plant"])
+            sl.text(x + 22, y + 54, cw - 44, 34, txt, size=12.5, spacing=1.15)
+        y += 104
+    key_y = 508
+    n = len(m["rows"])
+    row = min(52, (key_y - 14 - (y + 44)) / n)
+    bh = 14 if row >= 40 else 10
+    h = 44 + n * row + 8
+    card(sl, X0, y, X1 - X0, h)
+    eyebrow(sl, X0 + 24, y + 14, 700, m["rowsTitle"])
+    if m["kind"] == "split":
+        for j, (lab, col) in enumerate(zip(m["legend"], (C["plant"], C["animal"]))):
+            lx = X1 - 190 + j * 86
+            sl.rect(lx, y + 18, 9, 9, col, radius=2)
+            sl.text(lx + 14, y + 14, 72, 16, lab, size=11.5, color=C["muted"])
+    colour = {"plant": C["plant"], "animal": C["animal"], "ink": C["ink"]}[m.get("color", "plant")]
+    bx, bw = X0 + 420, X1 - X0 - 420 - 170
     for i, r in enumerate(m["rows"]):
-        y = 268 + i * 53
-        sl.text(x + 22, y, cw - 300, 50, r["name"], size=13, bold=True, color=C["ink"], anchor=MSO_ANCHOR.MIDDLE)
-        sl.text(x + cw - 252, y, 104, 50, r["a"], size=13, color=C["muted"], align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.MIDDLE)
-        sl.text(x + cw - 126, y, 104, 50, r["b"], font=DISPLAY, size=22, color=C["plant"], align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.MIDDLE)
-        sl.hline(x + 22, y + 52, cw - 44)
-    key_point(sl, 500, m["keyTitle"], m["key"])
+        ry = y + 42 + i * row
+        runs = [(r["name"], dict(bold=True, color=C["ink"]))]
+        if r.get("note"):
+            runs.append((f"  · {r['note']}", dict(size=11, color=C["muted"])))
+        sl.text(X0 + 24, ry, 380, row, [runs], size=12.5, anchor=MSO_ANCHOR.MIDDLE, spacing=1.0)
+        if m["kind"] == "split":
+            sl.split(bx, ry + row / 2 - bh / 2, bw, bh, r["frac"])
+        else:
+            sl.bar(bx, ry + row / 2 - bh / 2, bw, bh, max(r["frac"], 0.01), colour, track=C["white"])
+        sl.text(X1 - 150, ry, 74, row, r["t"], size=12, color=C["muted"], align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.MIDDLE)
+        sl.text(X1 - 72, ry, 48, row, r["pct"], size=12.5, bold=True, color=C["ink"], align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.MIDDLE)
+    assert y + h <= key_y - 4, f"rows run to {y + h}"
+    key_point(sl, key_y, m["keyTitle"], m["key"], h=80)
 
 
 def levers(prs, m):
@@ -321,8 +337,11 @@ def build(model: dict, out: Path) -> None:
     prs.slide_width, prs.slide_height = px(W), px(H)
     prs.core_properties.title = model["title"]
     prs.core_properties.author = "Altera"
-    for make, key in ((cover, "cover"), (scope, "scope"), (wwf, "wwf"), (pt, "pt"), (levers, "levers")):
+    for make, key in ((cover, "cover"), (scope, "scope"), (wwf, "wwf"), (pt, "pt")):
         make(prs, model[key])
+    for m in model["splits"]:
+        analysis(prs, m)
+    levers(prs, model["levers"])
     prs.save(out)
 
 

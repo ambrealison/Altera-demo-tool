@@ -3,6 +3,7 @@ import type { Decisions, Lang } from "./types";
 import { T, dept } from "./i18n";
 import { ANOMALIES, PRODUCTS, fmtInt, fmtNum, fmtPct, ingredients, ingredientsUsed, productName, productsFor, tillLabel } from "./data";
 import { wwfText } from "./engine";
+import { IngredientsChip } from "./Ingredients";
 
 export type View = "raw" | "checks" | "enrich" | "classify" | "split";
 
@@ -88,10 +89,14 @@ export function RowsTable({ view, lang, marks, busy, decisions }: Props) {
       const off = !found ? <Wait busy={busy} />
         : <span className={`chip ${s.enrich?.off === "found" ? "ok" : "warn"}`}>{s.enrich?.off === "found" ? L.offFound : L.offNoFigure}</span>;
       const chips = (s.enrich?.added ?? []).filter((k) => !(a?.id === "weight" && k === "weight")).map((k) => (
-        <span className="chip plant" key={k} title={k === "ingredients" ? ingredientsUsed(p, lang) : undefined}>+ {L.addedChips[k]}</span>
+        k === "ingredients"
+          ? <IngredientsChip key={k} label={<>+ {L.addedChips[k]}</>} list={ingredientsUsed(p, lang)} product={productName(p, lang)} ean={r.ean} lang={lang} />
+          : <span className="chip plant" key={k}>+ {L.addedChips[k]}</span>
       ));
       const anomChip = a && marks.has(`anom:${a.id}`) ? (
-        d === "accepted" ? <span className="chip ok">{a.id === "ingredients" ? L.addedChips.ingredients : a.id === "weight" ? L.addedChips.weight : L.addedChips.protein} ✓</span>
+        d === "accepted" && a.id === "ingredients"
+          ? <IngredientsChip label={<>{L.addedChips.ingredients} ✓</>} list={lang === "fr" && a.toFr !== undefined ? a.toFr : a.to} product={productName(p, lang)} ean={r.ean} lang={lang} className="chip ok" />
+        : d === "accepted" ? <span className="chip ok">{a.id === "weight" ? L.addedChips.weight : L.addedChips.protein} ✓</span>
         : d === "declined" ? keptChip
         : <span className="chip warn">{L.toReview}</span>
       ) : null;

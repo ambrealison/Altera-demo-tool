@@ -83,7 +83,6 @@ button { font: inherit; color: inherit; }
 .pstep small { display: block; font-size: 11px; font-weight: 500; color: var(--muted); margin-top: 1px; }
 .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--lav); border-top-color: var(--lav-ink); animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.credit { margin-top: auto; padding: 0 8px; font-size: 10.5px; color: var(--faint); line-height: 1.4; }
 
 /* main */
 .main { min-width: 0; min-height: 0; overflow-y: auto; padding: 26px 30px 40px; }
@@ -274,7 +273,7 @@ table.data.v-classify td .pn { max-width: 250px; }
 table.data.v-classify td .chip { font-size: 11px; padding: 3px 8px; }
 table.data.v-classify td, table.data.v-classify th { padding-left: 7px; padding-right: 7px; }
 
-/* steps: databases, coverage */
+/* steps: databases */
 .grid4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .stat.round > span:last-child { display: flex; flex-direction: column; align-items: flex-start; }
 .checks.flat { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0 26px; }
@@ -285,9 +284,6 @@ table.data.v-enrich td .chip { font-size: 11px; }
 .crow .num { text-align: right; color: var(--muted); }
 .covbar { display: grid; grid-template-columns: minmax(0, 1fr) 44px; gap: 10px; align-items: center; }
 .covbar b { text-align: right; font-variant-numeric: tabular-nums; font-size: 12.5px; }
-.cov2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 22px; }
-.cov2 .crow { grid-template-columns: 112px minmax(0, 1fr); padding: 4px 0; font-size: 12.5px; }
-@media (max-width: 1280px) { .cov2 { grid-template-columns: minmax(0, 1fr); } }
 .held { margin-top: 12px; font-size: 13.5px; display: flex; align-items: center; gap: 8px; transition: opacity .5s; }
 .frow3 { display: grid; grid-template-columns: minmax(0, 1fr) 90px 90px; gap: 12px; align-items: center; padding: 10px 0; font-size: 13.5px; border-bottom: 1px solid var(--line-2); }
 .frow3 > :not(:first-child) { text-align: right; }
@@ -299,3 +295,34 @@ table.data.v-enrich td .chip { font-size: 11px; }
 .verdict small { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); white-space: normal; }
 table.data.v-review td:last-child { white-space: normal; min-width: 240px; }
 .verdict > span { flex-wrap: wrap; }
+
+/* the ingredient list Open Food Facts gives, on hover of an added list */
+.peekable { cursor: help; outline: none; transition: box-shadow .15s, transform .15s; }
+.peekable:hover, .peekable:focus-visible { box-shadow: 0 0 0 3px rgba(71, 107, 86, 0.18); transform: translateY(-1px); }
+.peek { position: fixed; z-index: 1000; width: 380px; background: var(--white); border: 1px solid var(--line); border-radius: 16px; padding: 14px 16px 12px;
+  box-shadow: 0 18px 40px rgba(21, 27, 30, 0.16), 0 2px 6px rgba(21, 27, 30, 0.06); pointer-events: none; animation: peek-in .22s cubic-bezier(.2,.8,.2,1) both; }
+.peek.above { animation-name: peek-in-up; }
+@keyframes peek-in { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
+@keyframes peek-in-up { from { opacity: 0; transform: translateY(6px) scale(.98); } to { opacity: 1; transform: none; } }
+.peek-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.peek-from { font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--plant); }
+.peek-ean { font-size: 11px; color: var(--muted); }
+.peek-name { display: block; margin: 4px 0 10px; font-size: 14px; color: var(--ink); }
+.peek-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12.5px; line-height: 1.35; border: 1px solid transparent;
+  opacity: 0; animation: pill-in .28s cubic-bezier(.2,.8,.2,1) forwards; }
+.pill.plant { background: var(--green-soft); color: var(--plant); border-color: rgba(71, 107, 86, 0.18); }
+.pill.animal { background: var(--peach-soft); color: var(--animal-ink); border-color: rgba(217, 130, 79, 0.25); }
+.pill.other { background: #f3f2ee; color: var(--muted); border-color: var(--line-2); }
+.pill .pct { font-weight: 800; font-variant-numeric: tabular-nums; }
+.pill u, .peek-trace u { text-decoration: none; font-weight: 700; letter-spacing: 0.02em; }
+@keyframes pill-in { from { opacity: 0; transform: translateY(4px) scale(.92); } to { opacity: 1; transform: none; } }
+.peek-note { margin: 9px 0 0; font-size: 12px; color: var(--muted); font-style: italic; }
+.peek-trace { margin: 9px 0 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: var(--muted); }
+.peek-trace span:first-child { font-size: 10px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; }
+.peek-trace span + span { border: 1px dashed rgba(21, 27, 30, 0.25); border-radius: 999px; padding: 2px 9px; }
+.peek-foot { display: flex; align-items: center; gap: 6px; margin-top: 12px; padding-top: 9px; border-top: 1px solid var(--line-2); font-size: 11px; color: var(--muted); }
+.legend-dot { width: 8px; height: 8px; border-radius: 50%; margin-left: 6px; }
+.legend-dot:first-child { margin-left: 0; }
+.legend-dot.plant { background: var(--plant); } .legend-dot.animal { background: var(--animal); } .legend-dot.other { background: #c9c7c0; }
+.peek-count { margin-left: auto; font-weight: 600; }

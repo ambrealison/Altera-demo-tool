@@ -39,7 +39,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / "src" / "data" / "catalogue.json"
 TEMPLATE = ROOT / "scripts" / "assets" / "workbook_template.xlsx"
 OUT = ROOT / "public" / "downloads"
-XLSX_NAME, CSV_NAME, ADJUST_NAME = "HarbourMarket_Protein_Ratio.xlsx", "HarbourMarket_products.csv", "HarbourMarket_Scope_Adjustment.xlsx"
+XLSX_NAME, CSV_NAME = "HarbourMarket_Protein_Ratio.xlsx", "HarbourMarket_products.csv"
 ORDER = ["ingredients", "weight", "protein"]
 VARIANTS = [a + b + c for a in "ad" for b in "ad" for c in "ad"]
 TEMPLATE_ROWS = 51          # the template's Data tab: header + 50 example products
@@ -425,144 +425,6 @@ def verify(rows: list[dict], xlsx: Path) -> tuple[list[str], int]:
 
 
 
-# ------------------------------------------------------------ the scope adjustment: from the provisional to the final ratio
-FG1P = ("legumes", "nuts", "seeds", "meat_egg_seafood_alternatives", "tofu_tempeh_seitan")
-FG1A = ("red_meat", "poultry", "seafood", "eggs", "other_animal")
-ADJ_HEAD = ["Department", "Share of its sales in the file", "Factor", "Mass sold, t", "Protein, t", "Plant protein, t",
-            "WWF FG1 plant, t", "WWF FG1 animal, t", "WWF FG2 plant, t eq.", "WWF FG2 animal, t eq.",
-            "WWF whole diet plant, t eq.", "WWF whole diet animal, t eq.", "Share of protein, file", "Share of protein, all sales"]
-
-
-def by_department(rows: list[dict], coverage: dict) -> list[list]:
-    """One line per department of the coverage questionnaire, in tonnes, from the line-level data."""
-    out = []
-    for d in coverage:
-        rs = [r for r in rows if r["D"] == d and r["W"] == "Yes"]
-        ad = lambda f: sum(r["AD"] for r in rs if f(r)) / 1000
-        out.append([d, coverage[d], sum(r["R"] for r in rs) / 1000, sum(r["S"] + r["T"] for r in rs) / 1000, sum(r["S"] for r in rs) / 1000,
-                    ad(lambda r: r["G"] in FG1P), ad(lambda r: r["G"] in FG1A),
-                    ad(lambda r: r["G"] == "dairy_alternative_plant"), ad(lambda r: r["G"] == "dairy_animal"),
-                    ad(lambda r: r["H"] == "plant_based" and r["I"] == "No"), ad(lambda r: r["H"] == "animal_based" and r["I"] == "No")])
-    return out
-
-
-def adjust_expected(lines: list[list]) -> dict[str, float]:
-    """The provisional and final ratios, and the share of the sales the file holds, as Python computes them."""
-    col = lambda i, w=False: sum(l[i] / (l[1] if w else 1) for l in lines)
-    share = lambda a, b, w: col(a, w) / (col(a, w) + col(b, w))
-    e = {}
-    for w, c in ((False, "B"), (True, "C")):
-        e[f"{c}24"], e[f"{c}25"], e[f"{c}26"] = share(5, 6, w), share(7, 8, w), share(9, 10, w)
-        e[f"{c}27"] = col(4, w) / col(3, w)
-    e["B29"] = col(2) / col(2, True)
-    return e
-
-
-def build_adjust(cat: dict, rows: list[dict], xlsx: Path) -> dict[str, float]:
-    from openpyxl import Workbook
-    from openpyxl.styles import PatternFill
-    lines = by_department(rows, cat["coverage"])
-    wb = Workbook()
-    ws = wb.active
-    ws.title = "Scope adjustment"
-    ink, green, yellow, soft = "151B1E", "476B56", "FFF2CC", "EFE8FD"
-    white = Font(bold=True, color="FFFFFF")
-    ws["A1"] = "  SCOPE ADJUSTMENT · Harbour Market catalogue 2026"
-    ws["A1"].font = Font(bold=True, size=14, color="FFFFFF")
-    for c in cols("A", "N"):
-        ws[f"{c}1"].fill = PatternFill("solid", fgColor=ink)
-    ws.row_dimensions[1].height = 30
-    ws["A2"] = ("The file received rarely holds every sale (service counters, products made in store). Each department is stretched by the share "
-                "of its sales the file holds: its plant share stays, only its weight in the total changes. Type the coverage in the yellow column; "
-                "every figure recalculates. The provisional ratio is never overwritten.")
-    ws["A2"].alignment = Alignment(wrap_text=True, vertical="top")
-    ws.merge_cells("A2:N2")
-    ws.row_dimensions[2].height = 46
-    first, last = 5, 4 + len(lines)
-    for i, h in enumerate(ADJ_HEAD):
-        c = ws.cell(row=4, column=i + 1, value=h)
-        c.font, c.fill = white, PatternFill("solid", fgColor=green)
-        c.alignment = Alignment(wrap_text=True, vertical="center")
-    ws.row_dimensions[4].height = 44
-    for k, l in enumerate(lines):
-        r = first + k
-        ws[f"A{r}"], ws[f"B{r}"] = l[0], l[1]
-        ws[f"B{r}"].fill = PatternFill("solid", fgColor=yellow)
-        ws[f"B{r}"].number_format = "0%"
-        ws[f"C{r}"] = f'=IF(N(B{r})=0,"",1/B{r})'
-        ws[f"C{r}"].number_format = "0.00"
-        for j, c in enumerate(cols("D", "L")):
-            ws[f"{c}{r}"] = round(l[2 + j], 6)
-            ws[f"{c}{r}"].number_format = "#,##0.0"
-        ws[f"M{r}"] = f"=E{r}/SUM($E${first}:$E${last})"
-        ws[f"N{r}"] = f"=E{r}*C{r}/SUMPRODUCT($E${first}:$E${last},$C${first}:$C${last})"
-        for c in ("M", "N"):
-            ws[f"{c}{r}"].number_format = "0.0%"
-    t = last + 1
-    ws[f"A{t}"] = "Total"
-    ws[f"A{t}"].font = Font(bold=True)
-    for c in cols("D", "N"):
-        ws[f"{c}{t}"] = f"=SUM({c}{first}:{c}{last})"
-        ws[f"{c}{t}"].number_format = "0.0%" if c in ("M", "N") else "#,##0.0"
-        ws[f"{c}{t}"].font = Font(bold=True)
-    assert t == 19, t   # the summary below sits at fixed rows
-    rng = lambda c: f"{c}{first}:{c}{last}"
-    fac = rng("C")
-    ws["A22"] = "  PROVISIONAL AND FINAL RATIOS"
-    ws["A22"].font = white
-    for c in cols("A", "C"):
-        ws[f"{c}22"].fill = PatternFill("solid", fgColor=ink)
-    for c, h in zip("ABC", ["", "On the file (provisional)", "All sales (final)"]):
-        ws[f"{c}23"] = h
-        ws[f"{c}23"].font = Font(bold=True)
-    for r, name, a, b in ((24, "WWF · plant share of Protein-Rich Foods (FG1)", "G", "H"), (25, "WWF · plant share of Dairy and Dairy Alternatives (FG2)", "I", "J"),
-                          (26, "WWF · plant share of the whole diet", "K", "L"), (27, "Protein Tracker · plant share of all protein", "F", "E")):
-        ws[f"A{r}"] = name
-        if r == 27:
-            ws["B27"] = f"=SUM({rng('F')})/SUM({rng('E')})"
-            ws["C27"] = f"=SUMPRODUCT({rng('F')},{fac})/SUMPRODUCT({rng('E')},{fac})"
-        else:
-            ws[f"B{r}"] = f"=SUM({rng(a)})/(SUM({rng(a)})+SUM({rng(b)}))"
-            ws[f"C{r}"] = f"=SUMPRODUCT({rng(a)},{fac})/(SUMPRODUCT({rng(a)},{fac})+SUMPRODUCT({rng(b)},{fac}))"
-        for c in "BC":
-            ws[f"{c}{r}"].number_format = "0.0%"
-        ws[f"C{r}"].font = Font(bold=True, color=green)
-        ws[f"C{r}"].fill = PatternFill("solid", fgColor=soft)
-    ws["A29"] = "Share of the food sales the file holds, by weight"
-    ws["B29"] = f"=SUM({rng('D')})/SUMPRODUCT({rng('D')},{fac})"
-    ws["B29"].number_format = "0.0%"
-    ws["C29"] = '=IF(B29>=0.8,"at least 80%: the assessment holds","under 80%: a more complete file is needed")'
-    ws.column_dimensions["A"].width = 46
-    ws.column_dimensions["B"].width = 22
-    ws.column_dimensions["C"].width = 30
-    for c in cols("D", "N"):
-        ws.column_dimensions[c].width = 13
-    ws.freeze_panes = "B5"
-    for row in ws.iter_rows():
-        for c in row:
-            if isinstance(c.value, str):
-                c.value = nodash(c.value)
-    wb.save(xlsx)
-    return adjust_expected(lines)
-
-
-def verify_adjust(want: dict[str, float], xlsx: Path) -> list[str]:
-    soffice = shutil.which("soffice")
-    if not soffice:
-        return ["LibreOffice is needed to verify the scope adjustment"]
-    with tempfile.TemporaryDirectory() as tmp:
-        subprocess.run([soffice, "--headless", "--calc", "--convert-to", "xlsx", "--outdir", tmp, str(xlsx)], check=True, capture_output=True, timeout=300)
-        got = load_workbook(Path(tmp) / xlsx.name, data_only=True)["Scope adjustment"]
-    errors = [f"Scope adjustment!{c}: {got[c].value!r} vs python {v!r}" for c, v in want.items()
-              if not (isinstance(got[c].value, (int, float)) and abs(got[c].value - v) <= 1e-9)]
-    bad = [c.coordinate for row in got.iter_rows() for c in row if isinstance(c.value, str) and c.value.startswith("#")]
-    if bad:
-        errors.append(f"error cells in the scope adjustment: {bad[:8]}")
-    if want["B29"] < 0.8:
-        errors.append(f"the file holds {want['B29']:.1%} of the sales: under 80%, no assessment")
-    return errors
-
-
 def main() -> int:
     cat = json.loads(SRC.read_text())
     for old in list(OUT.glob("*.xlsx")) + list(OUT.glob("*.csv")):
@@ -575,7 +437,6 @@ def main() -> int:
         rows, _ = build(cat, variant, xlsx)
         write_csv(rows, csv_path)
         errors, n_formulas = verify(rows, xlsx)
-        # no scope adjustment workbook: the ratios stay on the file received (no extrapolation until WWF and GPA approve it)
         e = expected(rows)
         ratios[variant] = {"fg1": e[("WWF", "C43")], "fg2": e[("WWF", "C46")], "diet": e[("WWF", "C49")], "pt": e[("Protein Tracker", "C3")]}
         print(f"  {variant}: WWF FG1 {e[('WWF', 'C43')]:.1%} · FG2 {e[('WWF', 'C46')]:.1%} · whole diet {e[('WWF', 'C49')]:.1%} · "

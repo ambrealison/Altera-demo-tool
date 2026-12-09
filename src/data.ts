@@ -9,7 +9,6 @@ interface Catalogue {
   products: (Product & { key: string })[];
   anomalies: Anomaly[];
   review: Review;
-  coverage: Record<string, number>;
 }
 const CAT = raw as unknown as Catalogue;
 
@@ -24,9 +23,6 @@ export const ingredients = (p: Product, lang: Lang) => (lang === "fr" ? p.fr.ing
 export const PRODUCTS = CAT.products;
 export const ANOMALIES = CAT.anomalies;
 export const REVIEW = CAT.review;
-/** The coverage questionnaire: the share of each department's sales the file holds. */
-export const COVERAGE = CAT.coverage;
-export const DEPARTMENTS = Object.keys(COVERAGE);
 export const byKey = (k: string) => PRODUCTS.find((p) => p.key === k)!;
 /** The ingredient list the engine reads: the file's, or the one Open Food Facts added. */
 export const ingredientsUsed = (p: Product, lang: Lang) => (lang === "fr" ? p.fr.ingredients : p.raw.ingredients) || (p.added ? p.added[lang] : "");
@@ -51,7 +47,7 @@ export function productsFor(d: Decisions): (Product & { key: string })[] {
 
 /** The report opens as Google Slides, prepared for each combination of decisions (src/data/google.json, built by
  *  scripts/build_slides.py and uploaded to Drive), and the workbook as Dexter's Google Sheet; the line-level file
- *  and the scope statement are downloaded. */
+ *  is downloaded. */
 const slides = (id: string) => `https://docs.google.com/presentation/d/${id}/edit?usp=sharing`;
 export const downloads = (d: Decisions) => {
   const key = variantKey(d);
@@ -59,9 +55,8 @@ export const downloads = (d: Decisions) => {
   const g = (google.variants as Record<string, { report: Record<Lang, string> }>)[key];
   return {
     report: { en: slides(g.report.en), fr: slides(g.report.fr) },
-    workbook: "https://docs.google.com/spreadsheets/d/1jxswP0s-XHCll_IQSgvlk0IpZSJFkTTw94ybYhLAnBU/edit?gid=445497514#gid=445497514",
+    workbook: "https://docs.google.com/spreadsheets/d/1jxswP0s-XHCll_IQSgvlk0IpZSJFkTTw94ybYhLAnBU/edit?gid=1616302390#gid=1616302390",
     csv: `${v}/HarbourMarket_products.csv`,
-    scope: { en: `${v}/HarbourMarket_Scope_Statement_EN.pdf`, fr: `${v}/HarbourMarket_Scope_Statement_FR.pdf` },
   };
 };
 
@@ -152,16 +147,8 @@ function compute(products: (Product & { key: string })[], factor: (p: Product) =
     massT: inPt.reduce((a, p) => a + kg(p) * factor(p), 0) / 1000,
   };
 }
-const stretch = (p: Product) => 1 / (COVERAGE[p.raw.department] ?? 1);
 export type Results = ReturnType<typeof compute>;
 export const resultsFor = (d: Decisions): Results => compute(productsFor(d));
-/** The share of the food sales the file holds, by weight, from the coverage the retailer reports: below 80 %, no
- *  protein assessment. Only the share is shown; no ratio is extrapolated from it. */
-export const heldFor = (d: Decisions) => {
-  const inPt = productsFor(d).filter((p) => p.res.inPt);
-  return inPt.reduce((a, p) => a + kg(p), 0) / inPt.reduce((a, p) => a + kg(p) * stretch(p), 0);
-};
-export const MIN_HELD = 0.8;
 export const RESULTS = resultsFor({});
 export const PHD = { fg1: 0.6, diet: 0.74 };
 

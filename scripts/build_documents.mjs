@@ -1,7 +1,6 @@
 // Print the two PDF deliverables, in English and French, for each combination of the presenter's
 // decisions on the three anomalies (folder name: a or d per anomaly, ingredients, weight, protein):
-//   public/downloads/<aaa>/HarbourMarket_Insights_Report_{EN,FR}.pdf   five 16:9 pages
-//   public/downloads/<aaa>/HarbourMarket_Scope_Statement_{EN,FR}.pdf   one A4 page
+//   public/downloads/<aaa>/HarbourMarket_Insights_Report_{EN,FR}.pdf   thirteen 16:9 pages
 //
 //     node scripts/build_documents.mjs
 //
@@ -21,10 +20,7 @@ const built = JSON.parse(readFileSync(join(ROOT, "src/data/deliverables.json"), 
 const ORDER = ["ingredients", "weight", "protein"];
 const VARIANTS = ["a", "d"].flatMap((x) => ["a", "d"].flatMap((y) => ["a", "d"].map((z) => x + y + z)));
 // the products and figures of the variant being printed (set by useVariant)
-let P, IN_PT, D, R, HELD, SCEN, fg1Animal, declaredShare, levelB;
-const COV = cat.coverage;
-/** The coverage the retailer reports for each department: only used for the share of the sales the file holds. */
-const kgAll = (p) => kgBase(p) / (COV[p.raw.department] ?? 1);
+let P, IN_PT, D, R, SCEN, fg1Animal, declaredShare, levelB;
 const FG = ["FG1", "FG2", "FG3", "FG4", "FG5", "FG6", "FG7"];
 const CLASSES = ["animal_core", "composite", "plant_non_core", "plant_core"];
 const PHD = { fg1: 0.6, diet: 0.74 };
@@ -79,8 +75,6 @@ function useVariant(variant) {
   R = compute();
   // the workbook of this variant prints these four (scripts/build_workbook.py); the report must say the same
   // (to 0.01 point: the workbook rounds each plant content to 0.01 g)
-  const food = P.filter((p) => p.res.inPt);
-  HELD = food.reduce((a, p) => a + kgBase(p), 0) / food.reduce((a, p) => a + kgAll(p), 0);
   for (const k of ["fg1", "fg2", "diet", "pt"]) {
     const want = built.ratios[variant][k];
     if (Math.abs(R[k] - want) > 1e-4) throw new Error(`${variant}: ${k} = ${R[k]} differs from the workbook (${want})`);
@@ -129,7 +123,7 @@ const CREDIT = {
 const DATE = { en: "6 December 2026", fr: "6 décembre 2026" };
 const DEPT_FR = { Butchery: "Boucherie", Poultry: "Volaille", Deli: "Charcuterie", Grocery: "Épicerie", Dairy: "Crèmerie", Cheese: "Fromages", "Plant-based": "Végétal",
   Bakery: "Boulangerie", Breakfast: "Petit-déjeuner", Snacks: "Biscuits et snacks", "Ready meals": "Plats préparés", Frozen: "Surgelés", Drinks: "Boissons", "Beer & wine": "Bières et vins" };
-const PAGES = 5;
+const PAGES = 13;
 
 function words(lang) {
   const fr = lang === "fr";
@@ -153,7 +147,7 @@ function words(lang) {
         ["WWF · " + (fr ? "toute l'alimentation" : "whole diet"), R.diet, PHD.diet],
         ["Protein Tracker · " + (fr ? "toutes les protéines" : "all protein"), R.pt, null],
       ],
-      prov: () => (fr ? `Sur le fichier reçu, ${pct(HELD, lang)} des ventes alimentaires` : `On the file received, ${pct(HELD, lang)} of food sales`),
+      prov: () => (fr ? "Sur le fichier reçu" : "On the file received"),
       phd: (v) => (fr ? `Planetary Health Diet : ${pct(v, lang, 0)}` : `Planetary Health Diet: ${pct(v, lang, 0)}`),
     },
     scope: {
@@ -239,6 +233,193 @@ function words(lang) {
         : "Scenarios at constant mass: the tonnes taken from one product are added to the other. Ratios recalculated with the workbook's rules.",
     },
   };
+}
+
+// ------------------------------------------------------------ the protein split, in eight analysis pages
+const protT = (p) => (kgBase(p) * p.res.prot) / 1e5;                 // tonnes of protein
+const plantT = (p) => protT(p) * p.res.plant;
+const animalT = (p) => protT(p) - plantT(p);
+const sumBy = (xs, f) => xs.reduce((a, p) => a + f(p), 0);
+const SPLIT_NAME = {
+  en: { one_side: "Single origin", ingredients: "Ingredient list", nevo: "NEVO table", convention: "50/50 convention", group: "Follows its group", zero: "No protein" },
+  fr: { one_side: "Une seule origine", ingredients: "Liste d'ingrédients", nevo: "Table NEVO", convention: "Convention 50/50", group: "Suit son groupe", zero: "Sans protéines" },
+};
+
+/** Eight pages, each a list of rows (a plant / animal split bar, or a plain bar) with its key point. */
+function splitPages(lang) {
+  const fr = lang === "fr";
+  const name = (p) => (fr ? p.fr.product_name : p.raw.product_name);
+  const deptName = (d) => (fr ? DEPT_FR[d] ?? d : d);
+  const food = IN_PT.filter((p) => protT(p) > 0);
+  const tot = sumBy(food, protT), plant = sumBy(food, plantT), animal = tot - plant;
+  const byProt = [...food].sort((a, b) => protT(b) - protT(a));
+  const share = (v, all) => (all ? v / all : 0);
+  const eyebrow = fr ? "Le partage des protéines" : "The protein split";
+  const src = fr ? "Onglets Protein Tracker et Data du classeur. Protéines = unités × poids net × teneur pour 100 g, partagées produit par produit."
+    : "Protein Tracker and Data tabs of the workbook. Protein = units × net weight × content per 100 g, split product by product.";
+  const splitRow = (label, pl, all, note) => ({ name: label, t: t(all, lang), frac: share(pl, all), pct: pct(share(pl, all), lang, 0), note });
+  const barRows = (groups, all) => {
+    const xs = Object.entries(groups).filter(([, v]) => v > 1e-9).sort((a, b) => b[1] - a[1]);
+    const max = xs.length ? xs[0][1] : 1;
+    return xs.map(([k, v]) => ({ name: k, t: t(v, lang), frac: v / max, pct: pct(v / all, lang, 0) }));
+  };
+
+  // 1 · at a glance
+  const core = food.filter((p) => p.res.pt === "plant_core" || p.res.pt === "animal_core");
+  const nonCore = food.filter((p) => p.res.pt === "plant_non_core");
+  const mixed = food.filter((p) => p.res.pt === "composite");
+  const top5 = sumBy(byProt.slice(0, 5), protT);
+  const p1 = {
+    title: fr ? "Végétal et animal, gramme par gramme" : "Plant and animal, gram by gram",
+    sub: fr ? `${t(tot, lang)} de protéines vendues en douze mois, chaque gramme compté végétal ou animal.` : `${t(tot, lang)} of protein sold over twelve months, each gram counted plant or animal.`,
+    kpis: [
+      [t(plant, lang), fr ? `de protéines végétales, ${pct(share(plant, tot), lang)} du total` : `of plant protein, ${pct(share(plant, tot), lang)} of the total`],
+      [t(animal, lang), fr ? `de protéines animales, ${pct(share(animal, tot), lang)} du total` : `of animal protein, ${pct(share(animal, tot), lang)} of the total`],
+      [pct(share(top5, tot), lang, 0), fr ? "des protéines viennent de cinq produits seulement" : "of the protein comes from five products only"],
+    ],
+    kind: "split",
+    rowsTitle: fr ? "Part végétale, par type de produit" : "Plant share, by kind of product",
+    rows: [
+      splitRow(fr ? "Toutes les protéines" : "All protein", plant, tot),
+      splitRow(fr ? "Produits riches en protéines (core)" : "Protein-rich products (core)", sumBy(core, plantT), sumBy(core, protT)),
+      splitRow(fr ? "Produits de base végétaux (Plant-based non-core)" : "Plant staples (Plant-based non-core)", sumBy(nonCore, plantT), sumBy(nonCore, protT)),
+      splitRow(fr ? "Produits composés" : "Mixed products", sumBy(mixed, plantT), sumBy(mixed, protT)),
+    ],
+    key: fr ? `Pour une tonne de protéines végétales, Harbour Market vend ${num(animal / plant, lang)} t de protéines animales. Parmi les produits riches en protéines, la part végétale tombe à ${pct(share(sumBy(core, plantT), sumBy(core, protT)), lang, 0)}.`
+      : `For every tonne of plant protein, Harbour Market sells ${num(animal / plant, lang)} tonnes of animal protein. Among protein-rich products, the plant share falls to ${pct(share(sumBy(core, plantT), sumBy(core, protT)), lang, 0)}.`,
+    takeaway: fr ? `Chaque chiffre des pages suivantes est une part de ces ${t(tot, lang)}.` : `Every figure on the next pages is a share of these ${t(tot, lang)}.`,
+    source: src,
+  };
+
+  // 2 · where the animal protein comes from
+  const ag = {};
+  for (const p of food) {
+    const v = animalT(p);
+    if (v <= 0) continue;
+    const k = p.res.pt === "animal_core" ? SUB_NAME[lang][p.res.ptSub] : p.res.pt === "composite" ? (fr ? "Produits composés, part animale" : "Mixed products, animal part") : (fr ? "Autres produits, part animale" : "Other products, animal part");
+    ag[k] = (ag[k] ?? 0) + v;
+  }
+  const aRows = barRows(ag, animal);
+  const p2 = {
+    title: fr ? "D'où viennent les protéines animales" : "Where the animal protein comes from",
+    sub: fr ? `${t(animal, lang)} de protéines animales, par sous-groupe du Protein Tracker.` : `${t(animal, lang)} of animal protein, by Protein Tracker sub-group.`,
+    kind: "bar", color: "animal", rowsTitle: fr ? "Protéines animales · tonnes et part" : "Animal protein · tonnes and share", rows: aRows,
+    key: fr ? `Deux sous-groupes portent ${pct(share(ag[aRows[0].name] + ag[aRows[1].name], animal), lang, 0)} des protéines animales : ${aRows[0].name.toLowerCase()}, puis ${aRows[1].name.toLowerCase()}. C'est là qu'un déplacement des ventes pèse le plus.`
+      : `Two sub-groups carry ${pct(share(ag[aRows[0].name] + ag[aRows[1].name], animal), lang, 0)} of the animal protein: ${aRows[0].name.toLowerCase()}, then ${aRows[1].name.toLowerCase()}. That is where a shift in sales weighs most.`,
+    takeaway: fr ? "Les plus grosses sources animales sont les premiers leviers." : "The largest animal sources are the first levers.",
+    source: src,
+  };
+
+  // 3 · where the plant protein comes from
+  const pg = {};
+  for (const p of food) {
+    const v = plantT(p);
+    if (v <= 0) continue;
+    const k = p.res.pt === "plant_core" ? SUB_NAME[lang][p.res.ptSub] : p.res.pt === "composite" ? (fr ? "Produits composés, part végétale" : "Mixed products, plant part")
+      : p.res.wwf?.fg ? FG_NAME[lang][p.res.wwf.fg] : (fr ? "Autres produits végétaux" : "Other plant products");
+    pg[k] = (pg[k] ?? 0) + v;
+  }
+  const pRows = barRows(pg, plant);
+  const plantCore = sumBy(food.filter((p) => p.res.pt === "plant_core"), plantT);
+  const p3 = {
+    title: fr ? "D'où viennent les protéines végétales" : "Where the plant protein comes from",
+    sub: fr ? `${t(plant, lang)} de protéines végétales : sous-groupes des produits core, groupe d'aliments WWF pour les autres.` : `${t(plant, lang)} of plant protein: sub-groups for core products, WWF food group for the others.`,
+    kind: "bar", color: "plant", rowsTitle: fr ? "Protéines végétales · tonnes et part" : "Plant protein · tonnes and share", rows: pRows,
+    key: fr ? `Seulement ${pct(share(plantCore, plant), lang, 0)} des protéines végétales viennent d'aliments riches en protéines (Plant-based core). Le reste vient des produits de base, en tête ${pRows[0].name} (${pRows[0].pct}).`
+      : `Only ${pct(share(plantCore, plant), lang, 0)} of the plant protein comes from protein-rich plant foods (Plant-based core). The rest comes from staples, led by ${pRows[0].name} (${pRows[0].pct}).`,
+    takeaway: fr ? "Pâtes et pain font le ratio végétal plus que les légumineuses." : "Pasta and bread make the plant ratio more than pulses do.",
+    source: src,
+  };
+
+  // 4 · plant alternatives next to their animal counterparts
+  const K = (k) => P.find((p) => p.key === k);
+  const pairs = [
+    [fr ? "Lait et boissons végétales" : "Milk and plant drinks", [K("milk")], [K("soy_drink"), K("oat_drink")]],
+    [fr ? "Steak haché et haché végétal" : "Minced beef and plant-based mince", [K("beef_mince")], [K("plant_mince")]],
+    [fr ? "Produits laitiers et alternatives (FG2)" : "Dairy and dairy alternatives (FG2)", food.filter((p) => p.res.wwf?.fg === "FG2" && p.res.pt === "animal_core"), food.filter((p) => p.res.wwf?.fg === "FG2" && p.res.pt === "plant_core")],
+    [fr ? "Aliments riches en protéines (FG1)" : "Protein-Rich Foods (FG1)", food.filter((p) => p.res.wwf?.fg === "FG1" && p.res.pt === "animal_core"), food.filter((p) => p.res.wwf?.fg === "FG1" && p.res.pt === "plant_core")],
+  ].map(([label, an, pl]) => { const a = sumBy(an.filter(Boolean), protT), v = sumBy(pl.filter(Boolean), protT); return { ...splitRow(label, v, a + v), raw: share(v, a + v) }; });
+  const p4 = {
+    title: fr ? "Les alternatives végétales face aux produits animaux" : "Plant alternatives next to their animal counterparts",
+    sub: fr ? "Dans chaque paire, la part des protéines qui vient de l'alternative végétale." : "In each pair, the share of the protein that comes from the plant alternative.",
+    kind: "split", rowsTitle: fr ? "Part végétale de chaque paire" : "Plant share of each pair", rows: pairs.map(({ raw, ...r }) => r),
+    key: fr ? `Les alternatives végétales portent au plus ${pct(Math.max(...pairs.map((x) => x.raw)), lang, 0)} des protéines de chaque paire. Le lait seul pèse ${pct(share(protT(K("milk")), tot), lang, 0)} de toutes les protéines vendues.`
+      : `Plant alternatives carry at most ${pct(Math.max(...pairs.map((x) => x.raw)), lang, 0)} of the protein in each pair. Milk alone weighs ${pct(share(protT(K("milk")), tot), lang, 0)} of all the protein sold.`,
+    takeaway: fr ? "Là où les volumes sont, les alternatives sont encore marginales." : "Where the volumes are, the alternatives are still marginal.",
+    source: src,
+  };
+
+  // 5 · by department
+  const depts = {};
+  for (const p of food) { const d = p.raw.department; depts[d] = depts[d] ?? { pl: 0, all: 0 }; depts[d].pl += plantT(p); depts[d].all += protT(p); }
+  const dRows = Object.entries(depts).sort((a, b) => b[1].all - a[1].all);
+  const mostPlant = [...dRows].sort((a, b) => b[1].pl - a[1].pl)[0], mostAnimal = [...dRows].sort((a, b) => (b[1].all - b[1].pl) - (a[1].all - a[1].pl))[0];
+  const p5 = {
+    title: fr ? "La part végétale, rayon par rayon" : "The plant share, department by department",
+    sub: fr ? "Tonnes de protéines et part végétale de chaque rayon, du plus gros au plus petit." : "Tonnes of protein and plant share of each department, largest first.",
+    kind: "split", rowsTitle: fr ? "Rayons · part végétale des protéines" : "Departments · plant share of protein", rows: dRows.map(([d, v]) => splitRow(deptName(d), v.pl, v.all)),
+    key: fr ? `${deptName(mostAnimal[0])} porte le plus de protéines animales (${t(mostAnimal[1].all - mostAnimal[1].pl, lang)}) ; ${deptName(mostPlant[0])} le plus de protéines végétales (${t(mostPlant[1].pl, lang)}).`
+      : `${deptName(mostAnimal[0])} carries the most animal protein (${t(mostAnimal[1].all - mostAnimal[1].pl, lang)}); ${deptName(mostPlant[0])} the most plant protein (${t(mostPlant[1].pl, lang)}).`,
+    takeaway: fr ? "Chaque rayon a son propre ratio : les objectifs peuvent se fixer rayon par rayon." : "Each department has its own ratio: targets can be set department by department.",
+    source: src,
+  };
+
+  // 6 · the ten largest products
+  const top = byProt.slice(0, 10);
+  const top10 = sumBy(top, protT);
+  const p6 = {
+    title: fr ? "Les dix produits qui pèsent le plus" : "The ten products that weigh the most",
+    sub: fr ? "Tonnes de protéines et part végétale des dix plus gros produits." : "Tonnes of protein and plant share of the ten largest products.",
+    kind: "split", rowsTitle: fr ? "Produits · protéines vendues" : "Products · protein sold", rows: top.map((p) => splitRow(name(p), plantT(p), protT(p))),
+    key: fr ? `Ces dix produits portent ${pct(share(top10, tot), lang, 0)} des protéines vendues ; ${top.filter((p) => p.res.plant >= 0.5).length} d'entre eux sont surtout végétaux.`
+      : `These ten products carry ${pct(share(top10, tot), lang, 0)} of the protein sold; ${top.filter((p) => p.res.plant >= 0.5).length} of them are mostly plant.`,
+    takeaway: fr ? "Quelques références font le ratio : elles méritent un suivi à part." : "A few products make the ratio: they deserve their own follow-up.",
+    source: src,
+  };
+
+  // 7 · mixed products
+  const mx = food.filter((p) => p.res.pt === "composite" || (p.res.plant > 0 && p.res.plant < 1) || p.res.split === "group").sort((a, b) => protT(b) - protT(a));
+  const mxT = sumBy(mx, protT);
+  const p7 = {
+    title: fr ? "Les produits composés, partagés un par un" : "Mixed products, split one by one",
+    sub: fr ? "Les produits qui mêlent ingrédients végétaux et animaux : leur part végétale et la façon dont elle a été mesurée." : "Products that mix plant and animal ingredients: their plant share and how it was measured.",
+    kind: "split", rowsTitle: fr ? "Produits composés · part végétale" : "Mixed products · plant share",
+    rows: mx.map((p) => splitRow(name(p), plantT(p), protT(p), `${SPLIT_NAME[lang][p.res.split]}${p.res.level === "B" ? (fr ? " · niveau B" : " · level B") : ""}`)),
+    key: fr ? `Les produits composés pèsent ${pct(share(mxT, tot), lang, 0)} des protéines. Leur partage vient d'abord de la liste d'ingrédients et de ses pourcentages ; la convention 50/50 ne sert qu'en dernier recours.`
+      : `Mixed products weigh ${pct(share(mxT, tot), lang, 0)} of the protein. Their split comes first from the ingredient list and its percentages; the 50/50 convention is only a last resort.`,
+    takeaway: fr ? "Un produit composé n'est ni tout végétal ni tout animal : chaque gramme est compté." : "A mixed product is neither all plant nor all animal: every gram is counted.",
+    source: src,
+  };
+
+  // 8 · how each gram was split
+  const mg = {};
+  for (const p of food) { const k = SPLIT_NAME[lang][p.res.split]; mg[k] = (mg[k] ?? 0) + protT(p); }
+  const conv = sumBy(food.filter((p) => p.res.split === "convention"), protT);
+  const p8 = {
+    title: fr ? "Comment chaque gramme a été partagé" : "How each gram was split",
+    sub: fr ? "La méthode de partage de chaque produit, pondérée par ses tonnes de protéines." : "The split method of each product, weighted by its tonnes of protein.",
+    kind: "bar", color: "ink", rowsTitle: fr ? "Méthode · tonnes de protéines et part" : "Method · tonnes of protein and share", rows: barRows(mg, tot),
+    key: fr ? `Le niveau de donnée A couvre ${pct(R.levelA, lang, 0)} des protéines. La convention 50/50, dernier recours, ne couvre que ${pct(share(conv, tot), lang, 1)}.`
+      : `Data level A covers ${pct(R.levelA, lang, 0)} of the protein. The 50/50 convention, the last resort, covers only ${pct(share(conv, tot), lang, 1)}.`,
+    takeaway: fr ? "Un produit d'une seule origine se partage sans calcul ; les autres, à partir de leurs ingrédients." : "A single-origin product splits without a calculation; the others, from their ingredients.",
+    source: src,
+  };
+  const keyTitle = fr ? "Le point clé" : "The key point";
+  return [p1, p2, p3, p4, p5, p6, p7, p8].map((m) => ({ eyebrow, keyTitle, legend: [fr ? "Végétal" : "Plant", "Animal"], ...m }));
+}
+
+/** One analysis page of the PDF. */
+function analysisPage(lang, i, m) {
+  const colour = { plant: "var(--plant)", animal: "var(--animal)", ink: "var(--ink)" }[m.color ?? "plant"];
+  const kp = m.kpis ? `<div class="body" style="grid-template-columns:repeat(${m.kpis.length},1fr)">${m.kpis.map(([big, txt], j) => `<div class="card" style="padding:14px 22px;${j === 0 ? "background:var(--green-soft);border-color:transparent" : j === 1 ? "background:var(--peach-soft);border-color:transparent" : ""}"><b class="disp num" style="font-size:34px;text-transform:none;color:${j === 1 ? "#9A4A1E" : "var(--plant)"}">${esc(big)}</b><p style="margin-top:6px;font-size:13px;line-height:1.4;color:var(--text)">${esc(txt)}</p></div>`).join("")}</div>` : "";
+  const legend = m.kind === "split" ? `<span style="font-size:11.5px;color:var(--muted);display:flex;gap:14px"><span><i style="display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--plant);margin-right:5px"></i>${esc(m.legend[0])}</span><span><i style="display:inline-block;width:9px;height:9px;border-radius:3px;background:var(--animal);margin-right:5px"></i>${esc(m.legend[1])}</span></span>` : "";
+  const gap = m.rows.length > 9 ? 3 : m.rows.length > 6 ? 6 : 9;
+  const rows = m.rows.map((r) => `<div style="display:grid;grid-template-columns:360px 1fr 70px 52px;gap:14px;align-items:center;margin-top:${gap}px;font-size:12.5px;line-height:1.25"><span><b style="font-weight:600">${esc(r.name)}</b>${r.note ? ` <span style="color:var(--muted);font-size:11.5px">· ${esc(r.note)}</span>` : ""}</span>${m.kind === "split"
+    ? `<div class="bar"><i style="width:${r.frac * 100}%;background:var(--plant)"></i><i style="width:${(1 - r.frac) * 100}%;background:var(--animal)"></i></div>`
+    : `<div class="bar" style="background:transparent"><i style="width:${Math.max(r.frac * 100, 0.8)}%;background:${colour};border-radius:999px"></i></div>`}<span class="num" style="text-align:right;color:var(--muted)">${esc(r.t)}</span><b class="num" style="text-align:right">${esc(r.pct)}</b></div>`).join("");
+  return frame(lang, i, m.eyebrow, `<h1 class="disp">${esc(m.title)}</h1><p class="sub">${esc(m.sub)}</p>${kp}
+<div class="card" style="margin-top:${m.kpis ? 12 : 22}px;padding:14px 24px 16px"><div style="display:flex;justify-content:space-between"><span class="eyebrow">${esc(m.rowsTitle)}</span>${legend}</div>${rows}</div>
+<div class="key" style="margin-top:12px"><b>${esc(m.keyTitle)}</b>${esc(m.key)}</div>`, m.takeaway, m.source);
 }
 
 // ------------------------------------------------------------ pages
@@ -345,7 +526,7 @@ ${SUBS.map(({ group, subs }) => `<div style="display:flex;align-items:center;gap
 
   const L = W.levers;
   const cell = (from, to) => `<span class="num" style="color:var(--muted)">${pct(from, lang)}</span> → <b class="num">${pct(to, lang)}</b> <span class="chip" style="background:var(--green-soft);color:var(--plant)">${pts(to - from, lang)}</span>`;
-  const levers = frame(lang, 5, L.eyebrow, `<h1 class="disp">${esc(L.title)}</h1><p class="sub">${esc(L.sub)}</p>
+  const levers = frame(lang, 13, L.eyebrow, `<h1 class="disp">${esc(L.title)}</h1><p class="sub">${esc(L.sub)}</p>
 <div class="card" style="margin-top:24px;padding:8px 24px">
 <div style="display:grid;grid-template-columns:1fr 300px 300px;gap:18px;padding:12px 0;border-bottom:1px solid var(--line)" class="eyebrow">${L.head.map((h) => `<span>${esc(h)}</span>`).join("")}</div>
 ${SCEN.map((s) => `<div style="display:grid;grid-template-columns:1fr 300px 300px;gap:18px;padding:16px 0;border-bottom:1px solid var(--line);align-items:center;font-size:14.5px"><b>${esc(L.rows[s.id])}</b><span><span style="font-size:11px;font-weight:700;color:var(--muted);margin-right:8px">${L.wwfName[s.wwf]}</span>${cell(R[s.wwf], s.r[s.wwf])}</span><span>${cell(R.pt, s.r.pt)}</span></div>`).join("")}
@@ -353,7 +534,7 @@ ${SCEN.map((s) => `<div style="display:grid;grid-template-columns:1fr 300px 300p
 </div>
 <div class="key" style="margin-top:16px"><b>${esc(L.keyTitle)}</b>${esc(L.key)}</div>`, L.takeaway, L.source);
 
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><style>${CSS}${REPORT_CSS}</style></head><body>${cover}${scope}${wwf}${pt}${levers}</body></html>`;
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><style>${CSS}${REPORT_CSS}</style></head><body>${cover}${scope}${wwf}${pt}${splitPages(lang).map((m, k) => analysisPage(lang, 5 + k, m)).join("")}${levers}</body></html>`;
 }
 
 // ------------------------------------------------------------ the same report as a deck model, for the Google Slides version
@@ -385,7 +566,8 @@ function deck(lang) {
       rows: SCEN.map((x) => ({ label: L.rows[x.id], wwfName: L.wwfName[x.wwf], wFrom: pct(R[x.wwf], lang), wTo: pct(x.r[x.wwf], lang), wPts: pts(x.r[x.wwf] - R[x.wwf], lang),
         pFrom: pct(R.pt, lang), pTo: pct(x.r.pt, lang), pPts: pts(x.r.pt - R.pt, lang) })),
       today: [L.today, `FG1 ${pct(R.fg1, lang)} · FG2 ${pct(R.fg2, lang)}`, pct(R.pt, lang)],
-      keyTitle: L.keyTitle, key: L.key, takeaway: L.takeaway, foot: foot(5, L.source) },
+      keyTitle: L.keyTitle, key: L.key, takeaway: L.takeaway, foot: foot(13, L.source) },
+    splits: splitPages(lang).map((m, k) => ({ ...m, foot: foot(5 + k, m.source) })),
   };
 }
 
@@ -423,7 +605,6 @@ function statement(lang) {
       fr ? "Volumes réels fournis par le distributeur : unités vendues aux consommateurs sur douze mois. Aucun volume estimé." : "Real volumes supplied by the retailer: consumer units sold over twelve months. No volume estimated.",
       fr ? `Masse vendue = unités × poids net qualifié : ${t(R.mass, lang, 0)} sur le périmètre Protein Tracker. ${dW ? "Un poids net manquant est resté vide à votre demande : ce produit n'entre pas dans les tonnes." : "Un poids net manquant a été lu sur le libellé caisse (0,175 kg)."}` : `Mass sold = units × qualified net weight: ${t(R.mass, lang, 0)} on the Protein Tracker scope. ${dW ? "One missing net weight was left empty at your request: that product is left out of the tonnes." : "One missing net weight was read from the till label (0.175 kg)."}`,
       fr ? `Anomalies tranchées avant calcul : une liste d'ingrédients d'un autre produit (${dIng ? "conservée" : "remplacée par code-barres"}), un poids net manquant (${dW ? "laissé vide" : "lu sur le libellé caisse"}), une teneur saisie par paquet (${dP ? "conservée telle que déclarée" : "remplacée par CIQUAL"}). L'onglet Data du classeur porte la source de chaque teneur.` : `Anomalies decided before calculation: an ingredient list of another product (${dIng ? "kept as received" : "replaced by barcode"}), a missing net weight (${dW ? "left empty" : "read from the till label"}), a content entered per pack (${dP ? "kept as declared" : "replaced from CIQUAL"}). The workbook's Data tab carries the source of every content.`,
-      fr ? `Couverture : selon le distributeur, le fichier contient ${pct(HELD, lang)} de ses ventes alimentaires (minimum 80 % pour une évaluation). Les ratios sont calculés sur le fichier tel que reçu.` : `Coverage: the retailer reports that the file holds ${pct(HELD, lang)} of its food sales (minimum 80% for an assessment). The ratios are calculated on the file as received.`,
       fr ? `Hypothèses de travail ouvertes : ${declinedN ? `${declinedN} valeur${declinedN > 1 ? "s" : ""} conservée${declinedN > 1 ? "s" : ""} telle${declinedN > 1 ? "s" : ""} que reçue${declinedN > 1 ? "s" : ""}, à confirmer avec le distributeur.` : "aucune."}` : `Open working assumptions: ${declinedN ? `${declinedN} value${declinedN > 1 ? "s" : ""} kept as received, to confirm with the retailer.` : "none."}`,
     ])),
   ].join("");
@@ -475,7 +656,6 @@ try {
     for (const lang of ["en", "fr"]) {
       for (const [name, html, opts, pages] of [
         [`HarbourMarket_Insights_Report_${lang.toUpperCase()}.pdf`, report(lang), { width: "1280px", height: "720px" }, PAGES],
-        [`HarbourMarket_Scope_Statement_${lang.toUpperCase()}.pdf`, statement(lang), { format: "A4" }, 1],
       ]) {
         if (/[\u2013\u2014\u2212]/.test(html)) throw new Error(`${variant}/${name}: a dash glyph is in the text`);
         if (/\bd[ée]mo|fictiti|fictif/i.test(html.replace(/<style>[\s\S]*?<\/style>/g, "").replace(/<[^>]+>/g, " "))) throw new Error(`${variant}/${name}: the word demo or fictitious is in the text`);
@@ -501,7 +681,7 @@ try {
         await page.close();
       }
     }
-    console.log(`  ${variant}: WWF FG1 ${pct(R.fg1, "en")} · Protein Tracker ${pct(R.pt, "en")} -> public/downloads/${variant}/ (4 PDFs)`);
+    console.log(`  ${variant}: WWF FG1 ${pct(R.fg1, "en")} · Protein Tracker ${pct(R.pt, "en")} -> public/downloads/${variant}/ (2 PDFs)`);
   }
 } finally {
   await browser.close();
